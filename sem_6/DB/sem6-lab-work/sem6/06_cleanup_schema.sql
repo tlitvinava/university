@@ -1,0 +1,127 @@
+-- 06. Удаление созданной схемы и всех объектов
+-- Для полного удаления схемы выполнить под SYSTEM или SYS:
+-- DROP USER LR2 CASCADE;
+
+-- Удаление объектов из схемы LR2 (выполнять под пользователем LR2)
+-- или под SYSTEM с указанием схемы
+
+-- Отключаем триггеры перед удалением
+BEGIN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER LR2.trg_update_group_cval DISABLE';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER LR2.trg_groups_cascade_delete DISABLE';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER LR2.trg_students_logging DISABLE';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'ALTER TRIGGER LR2.trg_groups_logging DISABLE';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+-- Удаление триггеров
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TRIGGER LR2.trg_update_group_cval';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TRIGGER LR2.trg_groups_cascade_delete';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TRIGGER LR2.trg_students_logging';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TRIGGER LR2.trg_groups_logging';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+-- Удаление процедур
+BEGIN
+    EXECUTE IMMEDIATE 'DROP PROCEDURE LR2.restore_students_groups_after_restore';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP PROCEDURE LR2.restore_database_to_timestamp';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+-- Удаление таблиц (в правильном порядке из-за внешних ключей)
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE LR2.GROUPS_STUDENTS_LOG CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE LR2.GROUPS_LOG CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE LR2.STUDENTS_LOG CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE LR2.STUDENTS CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+BEGIN
+    EXECUTE IMMEDIATE 'DROP TABLE LR2.GROUPS CASCADE CONSTRAINTS';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+-- Полное удаление пользователя (схемы) - выполнять под SYSTEM или SYS
+BEGIN
+    EXECUTE IMMEDIATE 'DROP USER LR2 CASCADE';
+EXCEPTION
+    WHEN OTHERS THEN NULL;
+END;
+/
+
+-- Пользователь LR2 успешно удален
+
+COMMIT;

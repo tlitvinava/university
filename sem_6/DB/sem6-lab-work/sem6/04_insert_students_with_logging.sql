@@ -1,0 +1,96 @@
+
+INSERT INTO LR2.GROUPS (NAME, C_VAL) VALUES ('353502', 0);
+
+COMMIT;
+
+INSERT INTO LR2.STUDENTS (NAME, GROUP_ID) VALUES ('Воднев Кирилл Батькович', 1);
+INSERT INTO LR2.STUDENTS (NAME, GROUP_ID) VALUES ('Чалей Валенти Валентинович', 2);
+INSERT INTO LR2.STUDENTS (NAME, GROUP_ID) VALUES ('Бондаренко Виталий Демьянович', 3);
+INSERT INTO LR2.STUDENTS (NAME, GROUP_ID) VALUES ('Соломенников Кирилл Александрович ', 4);
+INSERT INTO LR2.STUDENTS (NAME, GROUP_ID) VALUES ('Енущенко Алексей Александрович ', 2);
+
+
+COMMIT;
+
+UPDATE LR2.STUDENTS 
+SET NAME = 'Чалей (переведен)', 
+    GROUP_ID = 3
+WHERE NAME = 'Чалей Валенти Валентинович';
+
+COMMIT;
+
+DELETE FROM LR2.GROUPS WHERE ID = 4;
+
+COMMIT;
+
+-- временные метки
+DECLARE
+    v_base_time TIMESTAMP := TIMESTAMP '2026-02-15 15:00:00';
+BEGIN
+    -- Группы созданы - 15:00:00
+    UPDATE LR2.GROUPS_LOG
+    SET ACTION_TIMESTAMP = v_base_time
+    WHERE ACTION_TYPE = 'INSERT' AND NEW_NAME IN ('ИВТ-101', 'ИВТ-102');
+    
+    -- Группа создана - 15:00:02
+    UPDATE LR2.GROUPS_LOG
+    SET ACTION_TIMESTAMP = v_base_time + NUMTODSINTERVAL(2, 'SECOND')
+    WHERE ACTION_TYPE = 'INSERT' AND NEW_NAME = 'ИВТ-103';
+    
+    -- Студенты вставлены - 15:00:04
+    UPDATE LR2.STUDENTS_LOG
+    SET ACTION_TIMESTAMP = v_base_time + NUMTODSINTERVAL(4, 'SECOND')
+    WHERE ACTION_TYPE = 'INSERT';
+    
+    -- Обновление студента - 15:00:07
+    UPDATE LR2.STUDENTS_LOG
+    SET ACTION_TIMESTAMP = v_base_time + NUMTODSINTERVAL(7, 'SECOND')
+    WHERE ACTION_TYPE = 'UPDATE';
+    
+    -- Удаление группы - 15:00:10
+    UPDATE LR2.GROUPS_LOG
+    SET ACTION_TIMESTAMP = v_base_time + NUMTODSINTERVAL(10, 'SECOND')
+    WHERE ACTION_TYPE = 'DELETE' AND OLD_NAME = 'ИВТ-103';
+    
+    -- Обновление студента (без группы) - 15:00:10 
+    UPDATE LR2.STUDENTS_LOG
+    SET ACTION_TIMESTAMP = v_base_time + NUMTODSINTERVAL(10, 'SECOND')
+    WHERE ACTION_TYPE = 'UPDATE' AND NEW_GROUP_ID IS NULL;
+    
+    COMMIT;
+END;
+/
+
+SELECT * FROM LR2.GROUPS ORDER BY ID;
+
+SELECT * FROM LR2.STUDENTS ORDER BY ID;
+
+-- Журнал операций GROUPS_LOG:
+SELECT 
+    LOG_ID,
+    ACTION_TYPE,
+    GROUP_ID,
+    OLD_NAME,
+    NEW_NAME,
+    OLD_C_VAL,
+    NEW_C_VAL,
+    TO_CHAR(ACTION_TIMESTAMP, 'YYYY-MM-DD HH24:MI:SS.FF') AS ACTION_TIME
+FROM LR2.GROUPS_LOG 
+ORDER BY ACTION_TIMESTAMP;
+
+-- Журнал операций STUDENTS_LOG:
+SELECT 
+    LOG_ID,
+    ACTION_TYPE,
+    STUDENT_ID,
+    OLD_NAME,
+    NEW_NAME,
+    OLD_GROUP_ID,
+    NEW_GROUP_ID,
+    TO_CHAR(ACTION_TIMESTAMP, 'YYYY-MM-DD HH24:MI:SS.FF') AS ACTION_TIME
+FROM LR2.STUDENTS_LOG 
+ORDER BY ACTION_TIMESTAMP;
+
+-- Таблица связей GROUPS_STUDENTS_LOG (кто был в удаленной группе):
+SELECT * FROM LR2.GROUPS_STUDENTS_LOG;
+
