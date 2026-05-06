@@ -1,0 +1,55 @@
+-module(example).
+-export([main/0]).
+
+%% Константы
+-define(PI, 3.14159).
+-define(GREETING, "Hello, World!").
+
+main() ->
+    %% Список чисел
+    Numbers = [1, 2, 3, 4, 5],
+
+    %% Map с данными о человеке
+    Person = #{
+        name => "Alice",
+        age  => 30,
+        city => "New York"
+    },
+
+    %% Вычисление квадратов чисел
+    io:format("Squares of numbers: "),
+    lists:foreach(
+        fun(N) -> io:format("~p ", [N * N]) end,
+        Numbers
+    ),
+    io:format("~n"),
+
+    %% Условие с использованием константы PI
+    case ?PI > 3 of
+        true  -> io:format("PI is greater than 3.~n");
+        false -> ok
+    end,
+
+    %% Перебор map
+    io:format("Person information:~n"),
+    maps:map(
+        fun(Key, Value) ->
+            io:format("~p: ~p~n", [Key, Value]),
+            Value
+        end,
+        Person
+    ),
+
+    %% ОШИБКА 1: Недопустимый символ '#'
+    X = #invalid,
+
+    %% ОШИБКА 2: Незакрытая строковая константа
+    Msg = "Hello world,
+
+    %% ОШИБКА 3: Число с плавающей точкой, заканчивающееся точкой
+    PiBad = 3.,
+
+    %% ОШИБКА 4: Пустое шестнадцатеричное число
+    HexBad = 0x,
+
+    ok.
