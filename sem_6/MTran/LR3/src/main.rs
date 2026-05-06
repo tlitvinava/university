@@ -4,7 +4,7 @@ use std::fs;
 
 // ==================== ЛЕКСЕР (из LR2) ====================
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum TokenType {
     Id,
     Keyword,
@@ -35,8 +35,6 @@ enum TokenType {
     RBrace,
     Exclamation,
     Question,
-    LBracketBinary,
-    RBracketBinary,
     Eof,
     Error(String),
 }
@@ -122,40 +120,6 @@ impl Lexer {
         self.errors.push(error_msg);
     }
 
-    fn add_keyword(&mut self, keyword: String) {
-        if !self.keywords.contains_key(&keyword) {
-            let idx = self.keywords.len() + 1;
-            self.keywords.insert(keyword.clone(), idx);
-            self.keyword_list.push(keyword);
-        }
-    }
-
-    fn add_constant(&mut self, name: String, const_type: String) -> usize {
-        if let Some(&idx) = self.constant_map.get(&name) {
-            return idx;
-        }
-        let idx = self.constants.len() + 1;
-        self.constant_map.insert(name.clone(), idx);
-        self.constants.push((name, const_type));
-        idx
-    }
-
-    fn add_delimiter(&mut self, delim: String) {
-        if !self.delimiters.contains_key(&delim) {
-            let idx = self.delimiters.len() + 1;
-            self.delimiters.insert(delim.clone(), idx);
-            self.delimiter_list.push(delim);
-        }
-    }
-
-    fn add_operator(&mut self, op: String) {
-        if !self.operators.contains_key(&op) {
-            let idx = self.operators.len() + 1;
-            self.operators.insert(op.clone(), idx);
-            self.operator_list.push(op);
-        }
-    }
-
     fn is_keyword(word: &str) -> bool {
         matches!(word,
             "module" | "export" | "import" | "define" | "record" | "when" | "if" | "case" | "of" | "end"
@@ -206,44 +170,6 @@ impl Lexer {
         Err("Незакрытая строковая константа".to_string())
     }
 
-    fn read_quoted_atom(&mut self, line: usize, col: usize) -> Result<String, String> {
-        let mut atom = String::new();
-        let mut escaped = false;
-
-        while let Some(c) = self.peek() {
-            if !escaped && c == '\'' {
-                self.advance();
-                return Ok(atom);
-            } else if !escaped && c == '\\' {
-                self.advance();
-                escaped = true;
-                continue;
-            } else if escaped {
-                match c {
-                    'n' => atom.push('\n'),
-                    't' => atom.push('\t'),
-                    '\\' => atom.push('\\'),
-                    '\'' => atom.push('\''),
-                    _ => {
-                        self.add_error(
-                            format!("Неизвестная escape-последовательность в атоме: '\\{}'", c),
-                            line,
-                            col,
-                        );
-                        atom.push(c);
-                    }
-                }
-                escaped = false;
-                self.advance();
-            } else {
-                atom.push(c);
-                self.advance();
-            }
-        }
-
-        Err("Незакрытый атом (отсутствует закрывающая кавычка)".to_string())
-    }
-
     fn next_token(&mut self) -> Token {
         self.skip_whitespace();
         let line = self.line;
@@ -271,7 +197,6 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('>') {
                     self.advance();
-                    self.add_operator("=>".to_string());
                     Token {
                         token_type: TokenType::Arrow,
                         value: "=>".to_string(),
@@ -280,7 +205,6 @@ impl Lexer {
                         col,
                     }
                 } else {
-                    self.add_operator("=".to_string());
                     Token {
                         token_type: TokenType::Assign,
                         value: "=".to_string(),
@@ -294,7 +218,6 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('>') {
                     self.advance();
-                    self.add_operator("->".to_string());
                     Token {
                         token_type: TokenType::Arrow,
                         value: "->".to_string(),
@@ -311,7 +234,6 @@ impl Lexer {
                     }
                     return self.next_token();
                 } else {
-                    self.add_operator("-".to_string());
                     Token {
                         token_type: TokenType::Minus,
                         value: "-".to_string(),
@@ -325,7 +247,6 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('=') {
                     self.advance();
-                    self.add_operator("<=".to_string());
                     Token {
                         token_type: TokenType::Le,
                         value: "<=".to_string(),
@@ -335,7 +256,6 @@ impl Lexer {
                     }
                 } else if self.peek() == Some('-') {
                     self.advance();
-                    self.add_operator("<-".to_string());
                     Token {
                         token_type: TokenType::Arrow,
                         value: "<-".to_string(),
@@ -344,7 +264,6 @@ impl Lexer {
                         col,
                     }
                 } else {
-                    self.add_operator("<".to_string());
                     Token {
                         token_type: TokenType::Lt,
                         value: "<".to_string(),
@@ -358,7 +277,6 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('=') {
                     self.advance();
-                    self.add_operator(">=".to_string());
                     Token {
                         token_type: TokenType::Ge,
                         value: ">=".to_string(),
@@ -367,7 +285,6 @@ impl Lexer {
                         col,
                     }
                 } else {
-                    self.add_operator(">".to_string());
                     Token {
                         token_type: TokenType::Gt,
                         value: ">".to_string(),
@@ -379,7 +296,6 @@ impl Lexer {
             }
             Some(':') => {
                 self.advance();
-                self.add_delimiter(":".to_string());
                 Token {
                     token_type: TokenType::Colon,
                     value: ":".to_string(),
@@ -390,7 +306,6 @@ impl Lexer {
             }
             Some('.') => {
                 self.advance();
-                self.add_delimiter(".".to_string());
                 Token {
                     token_type: TokenType::Dot,
                     value: ".".to_string(),
@@ -401,7 +316,6 @@ impl Lexer {
             }
             Some(',') => {
                 self.advance();
-                self.add_delimiter(",".to_string());
                 Token {
                     token_type: TokenType::Comma,
                     value: ",".to_string(),
@@ -412,7 +326,6 @@ impl Lexer {
             }
             Some(';') => {
                 self.advance();
-                self.add_delimiter(";".to_string());
                 Token {
                     token_type: TokenType::Semicolon,
                     value: ";".to_string(),
@@ -423,7 +336,6 @@ impl Lexer {
             }
             Some('|') => {
                 self.advance();
-                self.add_operator("|".to_string());
                 Token {
                     token_type: TokenType::Pipe,
                     value: "|".to_string(),
@@ -434,7 +346,6 @@ impl Lexer {
             }
             Some('(') => {
                 self.advance();
-                self.add_delimiter("(".to_string());
                 Token {
                     token_type: TokenType::LParen,
                     value: "(".to_string(),
@@ -445,7 +356,6 @@ impl Lexer {
             }
             Some(')') => {
                 self.advance();
-                self.add_delimiter(")".to_string());
                 Token {
                     token_type: TokenType::RParen,
                     value: ")".to_string(),
@@ -456,7 +366,6 @@ impl Lexer {
             }
             Some('[') => {
                 self.advance();
-                self.add_delimiter("[".to_string());
                 Token {
                     token_type: TokenType::LBracket,
                     value: "[".to_string(),
@@ -467,7 +376,6 @@ impl Lexer {
             }
             Some(']') => {
                 self.advance();
-                self.add_delimiter("]".to_string());
                 Token {
                     token_type: TokenType::RBracket,
                     value: "]".to_string(),
@@ -478,7 +386,6 @@ impl Lexer {
             }
             Some('{') => {
                 self.advance();
-                self.add_delimiter("{".to_string());
                 Token {
                     token_type: TokenType::LBrace,
                     value: "{".to_string(),
@@ -489,7 +396,6 @@ impl Lexer {
             }
             Some('}') => {
                 self.advance();
-                self.add_delimiter("}".to_string());
                 Token {
                     token_type: TokenType::RBrace,
                     value: "}".to_string(),
@@ -500,7 +406,6 @@ impl Lexer {
             }
             Some('+') => {
                 self.advance();
-                self.add_operator("+".to_string());
                 Token {
                     token_type: TokenType::Plus,
                     value: "+".to_string(),
@@ -511,7 +416,6 @@ impl Lexer {
             }
             Some('*') => {
                 self.advance();
-                self.add_operator("*".to_string());
                 Token {
                     token_type: TokenType::Mul,
                     value: "*".to_string(),
@@ -531,7 +435,6 @@ impl Lexer {
                     }
                     return self.next_token();
                 } else {
-                    self.add_operator("/".to_string());
                     Token {
                         token_type: TokenType::Div,
                         value: "/".to_string(),
@@ -543,7 +446,6 @@ impl Lexer {
             }
             Some('!') => {
                 self.advance();
-                self.add_operator("!".to_string());
                 Token {
                     token_type: TokenType::Exclamation,
                     value: "!".to_string(),
@@ -554,127 +456,12 @@ impl Lexer {
             }
             Some('?') => {
                 self.advance();
-                self.add_operator("?".to_string());
                 Token {
                     token_type: TokenType::Question,
                     value: "?".to_string(),
                     lexeme: "?".to_string(),
                     line,
                     col,
-                }
-            }
-            Some('$') => {
-                self.advance();
-                if let Some(c) = self.peek() {
-                    let ch = if c == '\\' {
-                        self.advance();
-                        match self.peek() {
-                            Some('n') => {
-                                self.advance();
-                                '\n'
-                            }
-                            Some('t') => {
-                                self.advance();
-                                '\t'
-                            }
-                            Some('r') => {
-                                self.advance();
-                                '\r'
-                            }
-                            Some('\\') => {
-                                self.advance();
-                                '\\'
-                            }
-                            Some('\'') => {
-                                self.advance();
-                                '\''
-                            }
-                            Some(c) => {
-                                self.advance();
-                                c
-                            }
-                            None => {
-                                self.add_error("Незавершенный escape-символ в литерале $".to_string(), line, col);
-                                return Token {
-                                    token_type: TokenType::Error("unterminated char".to_string()),
-                                    value: "ERROR".to_string(),
-                                    lexeme: "ERROR".to_string(),
-                                    line,
-                                    col,
-                                };
-                            }
-                        }
-                    } else {
-                        self.advance();
-                        c
-                    };
-                    let idx = self.add_constant(format!("${}", ch), "CHAR".to_string());
-                    Token {
-                        token_type: TokenType::ConstInt,
-                        value: format!("<CONST,{}>", idx),
-                        lexeme: format!("${}", ch),
-                        line,
-                        col,
-                    }
-                } else {
-                    self.add_error("Литерал $ должен содержать символ после $".to_string(), line, col);
-                    Token {
-                        token_type: TokenType::Error("invalid char".to_string()),
-                        value: "ERROR".to_string(),
-                        lexeme: "ERROR".to_string(),
-                        line,
-                        col,
-                    }
-                }
-            }
-            Some('"') => {
-                self.advance();
-                match self.read_string(line, col) {
-                    Ok(s) => {
-                        let idx = self.add_constant(format!("\"{}\"", s), "STRING".to_string());
-                        Token {
-                            token_type: TokenType::ConstString,
-                            value: format!("<STRING,{}>", idx),
-                            lexeme: format!("\"{}\"", s),
-                            line,
-                            col,
-                        }
-                    }
-                    Err(err) => {
-                        self.add_error(err, line, col);
-                        Token {
-                            token_type: TokenType::Error("unterminated string".to_string()),
-                            value: "ERROR".to_string(),
-                            lexeme: "ERROR".to_string(),
-                            line,
-                            col,
-                        }
-                    }
-                }
-            }
-            Some('\'') => {
-                self.advance();
-                match self.read_quoted_atom(line, col) {
-                    Ok(atom) => {
-                        let idx = self.add_constant(format!("'{}'", atom), "ATOM".to_string());
-                        Token {
-                            token_type: TokenType::ConstString,
-                            value: format!("<ATOM,{}>", idx),
-                            lexeme: format!("'{}'", atom),
-                            line,
-                            col,
-                        }
-                    }
-                    Err(err) => {
-                        self.add_error(err, line, col);
-                        Token {
-                            token_type: TokenType::Error("unterminated atom".to_string()),
-                            value: "ERROR".to_string(),
-                            lexeme: "ERROR".to_string(),
-                            line,
-                            col,
-                        }
-                    }
                 }
             }
             Some(c) if c.is_ascii_digit() => {
@@ -849,6 +636,24 @@ impl Lexer {
         tokens
     }
 
+    fn add_keyword(&mut self, keyword: String) {
+        if !self.keywords.contains_key(&keyword) {
+            let idx = self.keywords.len() + 1;
+            self.keywords.insert(keyword.clone(), idx);
+            self.keyword_list.push(keyword);
+        }
+    }
+
+    fn add_constant(&mut self, name: String, const_type: String) -> usize {
+        if let Some(&idx) = self.constant_map.get(&name) {
+            return idx;
+        }
+        let idx = self.constants.len() + 1;
+        self.constant_map.insert(name.clone(), idx);
+        self.constants.push((name, const_type));
+        idx
+    }
+
     fn print_keywords(&self) {
         println!("\nТАБЛИЦА КЛЮЧЕВЫХ СЛОВ");
         println!("{:^6} {:<30}", "#", "Keyword");
@@ -899,20 +704,23 @@ impl Lexer {
     }
 }
 
-// ==================== СИНТАКСИЧЕСКИЙ АНАЛИЗАТОР (LL(1)) ====================
+// ==================== СИНТАКСИЧЕСКИЙ АНАЛИЗАТОР (LL(1) табличный метод) ====================
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash, Eq)]
 enum NonTerminal {
     Program,
-    Statement,
+    ModuleDecl,
+    ExportDecl,
+    StmtList,
+    Stmt,
     Expr,
+    ExprTail,
     Term,
+    TermTail,
     Factor,
-    FunCall,
-    Args,
-    ArgList,
+    Atom,
     List,
-    Tuple,
+    Map,
 }
 
 #[derive(Debug, Clone)]
@@ -920,6 +728,8 @@ enum ParseTreeNode {
     Terminal(Token),
     NonTerminal(NonTerminal, Vec<ParseTreeNode>),
 }
+
+type LL1Table = HashMap<(NonTerminal, TokenType), Vec<NonTerminal>>;
 
 struct Parser {
     tokens: Vec<Token>,
@@ -954,69 +764,306 @@ impl Parser {
         }
     }
 
-    fn parse_program(&mut self) -> ParseTreeNode {
-        let mut statements = Vec::new();
-        while self.pos < self.tokens.len() - 1 {
-            let stmt = self.parse_statement();
-            statements.push(stmt);
-        }
-        ParseTreeNode::NonTerminal(NonTerminal::Program, statements)
+    fn build_ll1_table() -> LL1Table {
+        let mut table: LL1Table = HashMap::new();
+
+        // Program -> ModuleDecl ExportDecl StmtList
+        table.insert(
+            (NonTerminal::Program, TokenType::Keyword),
+            vec![NonTerminal::ModuleDecl, NonTerminal::ExportDecl, NonTerminal::StmtList],
+        );
+
+        // ModuleDecl -> module ( Id ) .
+        table.insert(
+            (NonTerminal::ModuleDecl, TokenType::Keyword),
+            vec![NonTerminal::ModuleDecl],
+        );
+
+        // ExportDecl -> export ( [ ... ] ) . | ε
+        table.insert(
+            (NonTerminal::ExportDecl, TokenType::Keyword),
+            vec![NonTerminal::ExportDecl],
+        );
+        table.insert(
+            (NonTerminal::ExportDecl, TokenType::Eof),
+            vec![],  // ε
+        );
+
+        // StmtList -> Stmt StmtList | ε
+        table.insert(
+            (NonTerminal::StmtList, TokenType::Id),
+            vec![NonTerminal::Stmt, NonTerminal::StmtList],
+        );
+        table.insert(
+            (NonTerminal::StmtList, TokenType::Keyword),
+            vec![NonTerminal::Stmt, NonTerminal::StmtList],
+        );
+        table.insert(
+            (NonTerminal::StmtList, TokenType::Eof),
+            vec![],  // ε
+        );
+
+        // Stmt -> Id = Expr . | Id ( ) Arrow ... | Keyword ...
+        table.insert(
+            (NonTerminal::Stmt, TokenType::Id),
+            vec![NonTerminal::Stmt],
+        );
+        table.insert(
+            (NonTerminal::Stmt, TokenType::Keyword),
+            vec![NonTerminal::Stmt],
+        );
+
+        // Expr -> Term ExprTail
+        table.insert(
+            (NonTerminal::Expr, TokenType::Id),
+            vec![NonTerminal::Term, NonTerminal::ExprTail],
+        );
+        table.insert(
+            (NonTerminal::Expr, TokenType::ConstInt),
+            vec![NonTerminal::Term, NonTerminal::ExprTail],
+        );
+        table.insert(
+            (NonTerminal::Expr, TokenType::ConstFloat),
+            vec![NonTerminal::Term, NonTerminal::ExprTail],
+        );
+        table.insert(
+            (NonTerminal::Expr, TokenType::ConstString),
+            vec![NonTerminal::Term, NonTerminal::ExprTail],
+        );
+        table.insert(
+            (NonTerminal::Expr, TokenType::LParen),
+            vec![NonTerminal::Term, NonTerminal::ExprTail],
+        );
+
+        // ExprTail -> (+|-) Term ExprTail | ε
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::Plus),
+            vec![NonTerminal::ExprTail],
+        );
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::Minus),
+            vec![NonTerminal::ExprTail],
+        );
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::RParen),
+            vec![],  // ε
+        );
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::Comma),
+            vec![],  // ε
+        );
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::Dot),
+            vec![],  // ε
+        );
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::RBracket),
+            vec![],  // ε
+        );
+        table.insert(
+            (NonTerminal::ExprTail, TokenType::RBrace),
+            vec![],  // ε
+        );
+
+        // Term -> Factor TermTail
+        table.insert(
+            (NonTerminal::Term, TokenType::Id),
+            vec![NonTerminal::Factor, NonTerminal::TermTail],
+        );
+        table.insert(
+            (NonTerminal::Term, TokenType::ConstInt),
+            vec![NonTerminal::Factor, NonTerminal::TermTail],
+        );
+        table.insert(
+            (NonTerminal::Term, TokenType::ConstFloat),
+            vec![NonTerminal::Factor, NonTerminal::TermTail],
+        );
+        table.insert(
+            (NonTerminal::Term, TokenType::ConstString),
+            vec![NonTerminal::Factor, NonTerminal::TermTail],
+        );
+        table.insert(
+            (NonTerminal::Term, TokenType::LParen),
+            vec![NonTerminal::Factor, NonTerminal::TermTail],
+        );
+
+        // TermTail -> (*|/) Factor TermTail | ε
+        table.insert(
+            (NonTerminal::TermTail, TokenType::Mul),
+            vec![NonTerminal::TermTail],
+        );
+        table.insert(
+            (NonTerminal::TermTail, TokenType::Div),
+            vec![NonTerminal::TermTail],
+        );
+        table.insert(
+            (NonTerminal::TermTail, TokenType::Plus),
+            vec![],  // ε
+        );
+        table.insert(
+            (NonTerminal::TermTail, TokenType::Minus),
+            vec![],  // ε
+        );
+        table.insert(
+            (NonTerminal::TermTail, TokenType::RParen),
+            vec![],  // ε
+        );
+
+        // Factor -> Atom | ( Expr ) | List | Map
+        table.insert(
+            (NonTerminal::Factor, TokenType::Id),
+            vec![NonTerminal::Atom],
+        );
+        table.insert(
+            (NonTerminal::Factor, TokenType::ConstInt),
+            vec![NonTerminal::Atom],
+        );
+        table.insert(
+            (NonTerminal::Factor, TokenType::ConstFloat),
+            vec![NonTerminal::Atom],
+        );
+        table.insert(
+            (NonTerminal::Factor, TokenType::ConstString),
+            vec![NonTerminal::Atom],
+        );
+        table.insert(
+            (NonTerminal::Factor, TokenType::LParen),
+            vec![NonTerminal::Factor],
+        );
+        table.insert(
+            (NonTerminal::Factor, TokenType::LBracket),
+            vec![NonTerminal::List],
+        );
+        table.insert(
+            (NonTerminal::Factor, TokenType::LBrace),
+            vec![NonTerminal::Map],
+        );
+
+        table
     }
 
-    fn parse_statement(&mut self) -> ParseTreeNode {
+    fn parse_with_table(&mut self, nt: NonTerminal, table: &LL1Table) -> ParseTreeNode {
+        let token = self.current_token();
+        let key = (nt.clone(), token.token_type.clone());
+
+        if let Some(production) = table.get(&key) {
+            if production.is_empty() {
+                return ParseTreeNode::NonTerminal(nt, vec![]);
+            }
+            let mut children = Vec::new();
+            for symbol in production {
+                match symbol {
+                    NonTerminal::Program => {
+                        children.push(self.parse_with_table(NonTerminal::Program, table));
+                    }
+                    NonTerminal::ModuleDecl => {
+                        children.push(self.parse_module_decl());
+                    }
+                    NonTerminal::ExportDecl => {
+                        children.push(self.parse_export_decl());
+                    }
+                    NonTerminal::StmtList => {
+                        children.push(self.parse_with_table(NonTerminal::StmtList, table));
+                    }
+                    NonTerminal::Stmt => {
+                        children.push(self.parse_stmt());
+                    }
+                    NonTerminal::Expr => {
+                        children.push(self.parse_with_table(NonTerminal::Expr, table));
+                    }
+                    NonTerminal::ExprTail => {
+                        children.push(self.parse_with_table(NonTerminal::ExprTail, table));
+                    }
+                    NonTerminal::Term => {
+                        children.push(self.parse_with_table(NonTerminal::Term, table));
+                    }
+                    NonTerminal::TermTail => {
+                        children.push(self.parse_with_table(NonTerminal::TermTail, table));
+                    }
+                    NonTerminal::Factor => {
+                        children.push(self.parse_with_table(NonTerminal::Factor, table));
+                    }
+                    NonTerminal::Atom => {
+                        children.push(self.parse_atom());
+                    }
+                    NonTerminal::List => {
+                        children.push(self.parse_list());
+                    }
+                    NonTerminal::Map => {
+                        children.push(self.parse_map());
+                    }
+                }
+            }
+            ParseTreeNode::NonTerminal(nt, children)
+        } else {
+            self.errors.push(format!(
+                "СИНТАКСИЧЕСКАЯ ОШИБКА [{}:{}]: неожиданный токен {:?}",
+                token.line, token.col, token.token_type
+            ));
+            self.pos += 1;
+            ParseTreeNode::NonTerminal(nt, vec![])
+        }
+    }
+
+    fn parse_module_decl(&mut self) -> ParseTreeNode {
+        let mut children = Vec::new();
+        if let Some(t) = self.consume(TokenType::Keyword) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::LParen) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::Id) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::RParen) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::Dot) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        ParseTreeNode::NonTerminal(NonTerminal::ModuleDecl, children)
+    }
+
+    fn parse_export_decl(&mut self) -> ParseTreeNode {
+        let mut children = Vec::new();
+        if let Some(t) = self.consume(TokenType::Keyword) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::LParen) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::LBracket) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        while self.pos < self.tokens.len() - 1 {
+            let t = self.current_token().clone();
+            if t.token_type == TokenType::RBracket {
+                break;
+            }
+            children.push(ParseTreeNode::Terminal(t));
+            self.pos += 1;
+        }
+        if let Some(t) = self.consume(TokenType::RBracket) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::RParen) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        if let Some(t) = self.consume(TokenType::Dot) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        ParseTreeNode::NonTerminal(NonTerminal::ExportDecl, children)
+    }
+
+    fn parse_stmt(&mut self) -> ParseTreeNode {
         let token = self.current_token().clone();
         match token.token_type {
-            TokenType::Keyword if token.lexeme == "module" => {
-                let mut children = Vec::new();
-                children.push(ParseTreeNode::Terminal(token));
-                self.pos += 1;
-                if let Some(t) = self.consume(TokenType::LParen) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::Id) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::RParen) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::Dot) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                ParseTreeNode::NonTerminal(NonTerminal::Statement, children)
-            }
-            TokenType::Keyword if token.lexeme == "export" => {
-                let mut children = Vec::new();
-                children.push(ParseTreeNode::Terminal(token));
-                self.pos += 1;
-                if let Some(t) = self.consume(TokenType::LParen) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::LBracket) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                while self.pos < self.tokens.len() - 1 {
-                    let t = self.current_token().clone();
-                    if t.token_type == TokenType::RBracket {
-                        break;
-                    }
-                    children.push(ParseTreeNode::Terminal(t.clone()));
-                    self.pos += 1;
-                }
-                if let Some(t) = self.consume(TokenType::RBracket) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::RParen) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::Dot) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                ParseTreeNode::NonTerminal(NonTerminal::Statement, children)
-            }
             TokenType::Keyword if token.lexeme == "define" => {
                 let mut children = Vec::new();
-                children.push(ParseTreeNode::Terminal(token));
-                self.pos += 1;
+                if let Some(t) = self.consume(TokenType::Keyword) {
+                    children.push(ParseTreeNode::Terminal(t));
+                }
                 if let Some(t) = self.consume(TokenType::LParen) {
                     children.push(ParseTreeNode::Terminal(t));
                 }
@@ -1035,9 +1082,9 @@ impl Parser {
                 if let Some(t) = self.consume(TokenType::Dot) {
                     children.push(ParseTreeNode::Terminal(t));
                 }
-                ParseTreeNode::NonTerminal(NonTerminal::Statement, children)
+                ParseTreeNode::NonTerminal(NonTerminal::Stmt, children)
             }
-            TokenType::Id | TokenType::Keyword if token.lexeme == "main" || token.token_type == TokenType::Id => {
+            TokenType::Id | TokenType::Keyword => {
                 let mut children = Vec::new();
                 children.push(ParseTreeNode::Terminal(token.clone()));
                 self.pos += 1;
@@ -1059,7 +1106,8 @@ impl Parser {
 
                 while self.pos < self.tokens.len() - 1 {
                     let t = self.current_token().clone();
-                    if t.token_type == TokenType::Eof || t.token_type == TokenType::Keyword && (t.lexeme == "end" || t.lexeme == "case" || t.lexeme == "if") {
+                    if t.token_type == TokenType::Eof ||
+                        (t.token_type == TokenType::Keyword && (t.lexeme == "end" || t.lexeme == "case")) {
                         break;
                     }
                     if t.token_type == TokenType::Dot {
@@ -1071,15 +1119,106 @@ impl Parser {
                     self.pos += 1;
                 }
 
-                ParseTreeNode::NonTerminal(NonTerminal::Statement, children)
+                ParseTreeNode::NonTerminal(NonTerminal::Stmt, children)
             }
             _ => {
                 let mut children = Vec::new();
                 children.push(ParseTreeNode::Terminal(token.clone()));
                 self.pos += 1;
-                ParseTreeNode::NonTerminal(NonTerminal::Statement, children)
+                ParseTreeNode::NonTerminal(NonTerminal::Stmt, children)
             }
         }
+    }
+
+    fn parse_atom(&mut self) -> ParseTreeNode {
+        let token = self.current_token().clone();
+        if matches!(
+            token.token_type,
+            TokenType::Id | TokenType::ConstInt | TokenType::ConstFloat | TokenType::ConstString
+        ) {
+            self.pos += 1;
+            ParseTreeNode::NonTerminal(NonTerminal::Atom, vec![ParseTreeNode::Terminal(token)])
+        } else {
+            self.pos += 1;
+            ParseTreeNode::NonTerminal(NonTerminal::Atom, vec![])
+        }
+    }
+
+    fn parse_list(&mut self) -> ParseTreeNode {
+        let mut children = Vec::new();
+        if let Some(t) = self.consume(TokenType::LBracket) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        while self.pos < self.tokens.len() - 1 {
+            let t = self.current_token().clone();
+            if t.token_type == TokenType::RBracket {
+                break;
+            }
+            children.push(ParseTreeNode::Terminal(t.clone()));
+            self.pos += 1;
+        }
+        if let Some(t) = self.consume(TokenType::RBracket) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        ParseTreeNode::NonTerminal(NonTerminal::List, children)
+    }
+
+    fn parse_map(&mut self) -> ParseTreeNode {
+        let mut children = Vec::new();
+        if let Some(t) = self.consume(TokenType::LBrace) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        while self.pos < self.tokens.len() - 1 {
+            let t = self.current_token().clone();
+            if t.token_type == TokenType::RBrace {
+                break;
+            }
+            children.push(ParseTreeNode::Terminal(t.clone()));
+            self.pos += 1;
+        }
+        if let Some(t) = self.consume(TokenType::RBrace) {
+            children.push(ParseTreeNode::Terminal(t));
+        }
+        ParseTreeNode::NonTerminal(NonTerminal::Map, children)
+    }
+
+    fn parse_program(&mut self) -> ParseTreeNode {
+        let table = Self::build_ll1_table();
+        let mut children = Vec::new();
+
+        // Parse module declaration
+        if self.pos < self.tokens.len() {
+            let t = self.current_token();
+            if t.token_type == TokenType::Keyword && t.lexeme == "module" {
+                children.push(self.parse_module_decl());
+            }
+        }
+
+        // Parse export declaration
+        while self.pos < self.tokens.len() - 1 {
+            let t = self.current_token();
+            if t.token_type == TokenType::Keyword && t.lexeme == "export" {
+                children.push(self.parse_export_decl());
+                break;
+            }
+            self.pos += 1;
+        }
+
+        // Parse define declarations and other statements using LL(1) table
+        while self.pos < self.tokens.len() - 1 {
+            let t = self.current_token();
+            if t.token_type == TokenType::Eof {
+                break;
+            }
+            if t.token_type == TokenType::Keyword && t.lexeme == "define" {
+                children.push(self.parse_stmt());
+            } else {
+                // Use LL(1) table for other statements
+                children.push(self.parse_with_table(NonTerminal::Stmt, &table));
+            }
+        }
+
+        ParseTreeNode::NonTerminal(NonTerminal::Program, children)
     }
 }
 
@@ -1087,7 +1226,10 @@ fn print_parse_tree(node: &ParseTreeNode, indent: usize) {
     let prefix = "  ".repeat(indent);
     match node {
         ParseTreeNode::Terminal(token) => {
-            println!("{}├─ {:?} ({})", prefix, token.token_type, token.lexeme);
+            println!(
+                "{}├─ {:?} ({}) [{}:{}]",
+                prefix, token.token_type, token.lexeme, token.line, token.col
+            );
         }
         ParseTreeNode::NonTerminal(nt, children) => {
             println!("{}├─ {:?}", prefix, nt);
@@ -1117,7 +1259,7 @@ fn main() {
                 lexer.print_operators();
                 lexer.print_errors();
 
-                println!("\n=== СИНТАКСИЧЕСКИЙ АНАЛИЗ (LL(1)) ===");
+                println!("\n=== СИНТАКСИ ЧЕСКИЙ АНАЛИЗ (LL(1) табличный метод) ===");
                 let mut parser = Parser::new(tokens);
                 let parse_tree = parser.parse_program();
 
@@ -1142,7 +1284,7 @@ fn main() {
             }
         }
     } else {
-        println!("СИНТАКСИЧЕСКИЙ АНАЛИЗАТОР (LR3)");
+        println!("СИНТАКСИ ЧЕСКИЙ АНАЛИЗАТОР (LR3)");
         println!("Использование: lr3_parser <filename>");
     }
 }
