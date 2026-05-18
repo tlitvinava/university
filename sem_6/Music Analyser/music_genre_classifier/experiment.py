@@ -39,7 +39,7 @@ def run_experiment():
     print(f"  Test: {X_test.shape[0]} samples")
     
     print("\n[3/5] Normalizing features...")
-    X_train_scaled, X_test_scaled = normalize_features(X_train, X_test)
+    X_train_scaled, X_test_scaled, scaler = normalize_features(X_train, X_test)
     print("  Features normalized (StandardScaler)")
     
     print("\n[4/5] Training and evaluating classifiers...")
@@ -83,10 +83,13 @@ def run_experiment():
     model_path = MODELS_DIR / "best_model.pkl"
     joblib.dump({
         'model': best_clf.model,
-        'scaler': None,  # Will be saved separately
         'genre_names': GENRES
     }, model_path)
     print(f"  Model saved to {model_path}")
+    
+    scaler_path = MODELS_DIR / "scaler.pkl"
+    joblib.dump(scaler, scaler_path)
+    print(f"  Scaler saved to {scaler_path}")
     
     results_file = RESULTS_DIR / "results.txt"
     with open(results_file, 'w') as f:

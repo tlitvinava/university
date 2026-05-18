@@ -1,0 +1,47 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+  BackgroundColor<<dead>> #F2F2F2
+  BorderColor<<dead>> Gray
+}
+
+legend top right
+  1. Исходное выражение: (a*)|(bc*b)
+  2. Диаграмма показывает минимальный ДКА
+  3. Состояния q0, qA, qB, qF, qd получены из ДКА после проверки эквивалентности
+  4. q0 — старт и допускающее, т.к. a* содержит пустую строку ε
+  5. qA описывает продолжение цепочки a*, qB — середину шаблона bc*b, qF — его завершение
+  6. qd — ловушка для всех слов, которые уже нельзя довести до допускающего состояния
+  7. Минимизация не склеила состояния, т.к. они различимы по допускаемости и по дальнейшим суффиксам
+  8. Поэтому минимальный ДКА совпадает с построенным ДКА
+end legend
+
+[*] --> q0
+
+state q0 <<accept>>
+state qA <<accept>>
+state qB
+state qF <<accept>>
+state qd <<dead>>
+
+q0 --> qA : a
+q0 --> qB : b
+q0 --> qd : c
+
+qA --> qA : a
+qA --> qd : b,c
+
+qB --> qd : a
+qB --> qF : b
+qB --> qB : c
+
+qF --> qd : a,b,c
+qd --> qd : a,b,c
+@enduml
+

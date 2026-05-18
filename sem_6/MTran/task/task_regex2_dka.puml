@@ -1,0 +1,48 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+  BackgroundColor<<dead>> #F2F2F2
+  BorderColor<<dead>> Gray
+}
+
+legend top right
+   1. Исходное выражение: (abcd)*
+   2. Диаграмма показывает ДКА
+   3. q0 — старт и допускающее (пустая строка ε)
+   4. q1 — прочитана a, ожидается b
+   5. q2 — прочитано ab, ожидается c
+   6. q3 — прочитано abc, ожидается d
+   7. qd — ловушка для неверных символов
+   8. После d возврат в q0 для следующего abcd
+   9. "cdc" не встречается, так как после c возможен
+      только d (→ q3), а после d — только a (→ q0)
+end legend
+
+[*] --> q0
+
+state q0 <<accept>>
+state q1
+state q2
+state q3
+state qd <<dead>>
+
+q0 --> q1 : a
+q0 --> qd : b,c,d
+
+q1 --> q2 : b
+q1 --> qd : a,c,d
+
+q2 --> q3 : c
+q2 --> qd : a,b,d
+
+q3 --> q0 : d
+q3 --> qd : a,b,c
+
+qd --> qd : a,b,c,d
+@enduml

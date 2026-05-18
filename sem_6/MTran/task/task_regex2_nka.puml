@@ -1,0 +1,34 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+}
+
+legend top right
+   1. Исходное выражение: (abcd)*
+   2. Диаграмма показывает НКА
+   3. q0 — старт и допускающее (пустая строка ε ∈ (abcd)*)
+   4. q0 --a--> q1, q1 --b--> q2, q2 --c--> q3, q3 --d--> q0
+   5. Каждый полный цикл q0→q1→q2→q3→q0 читает один abcd
+   6. Автомат детерминирован (ε-переходы не нужны)
+   7. Подстрока "cdc" не встречается ни в одном слове языка,
+      так как после c всегда идёт d, а затем a
+end legend
+
+[*] --> q0
+
+state q0 <<accept>>
+state q1
+state q2
+state q3
+
+q0 --> q1 : a
+q1 --> q2 : b
+q2 --> q3 : c
+q3 --> q0 : d
+@enduml

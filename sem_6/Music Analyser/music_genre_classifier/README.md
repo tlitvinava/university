@@ -37,6 +37,25 @@ pip install -r requirements.txt
 - macOS: `brew install ffmpeg`
 - Linux: `sudo apt install ffmpeg`
 
+## Запуск с веб-интерфейсом (Streamlit)
+
+```bash
+cd music_genre_classifier
+
+# Установить зависимости (если ещё не установлены)
+pip install -r requirements.txt
+
+# Запустить веб-интерфейс
+streamlit run app.py
+```
+
+После запуска откроется браузер с интерфейсом:
+- 📊 **Классификация** — загрузите аудиофайл и получите предсказание жанра
+- 📈 **Результаты** — точность методов на GTZAN
+- ℹ️ **Информация** — о методологии проекта
+
+---
+
 ## Использование
 
 ### Запуск эксперимента на GTZAN

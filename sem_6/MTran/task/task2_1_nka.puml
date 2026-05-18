@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+}
+
+legend top right
+  1. Исходное выражение: (a*)|(bc*b)
+  2. Диаграмма показывает НКА
+  3. q0 — старт и допускающее, т.к. a* содержит пустую строку ε
+  4. q0 -> qA и qA -> qA по a реализуют ветку a*
+  5. q0 -> qB по b начинает вторую ветку bc*b
+  6. qB -> qB по c реализует повторение c*
+  7. qB -> qF по b завершает шаблон bc*b
+  8. qF допускающее, т.к. после последнего b слово принимается
+end legend
+
+[*] --> q0
+
+state q0 <<accept>>
+state qA <<accept>>
+state qB
+state qF <<accept>>
+
+q0 --> qA : a
+qA --> qA : a
+
+q0 --> qB : b
+qB --> qB : c
+qB --> qF : b
+@enduml
+

@@ -1,0 +1,41 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+}
+
+legend top right
+   1. Исходное выражение: a(b|c)*bc
+   2. Диаграмма показывает НКА с ε-переходами
+   3. q0 — старт, q0 --a--> q1 читает обязательную a
+   4. q1 --ε--> q2 входит в цикл (b|c)*
+   5. q2 --b--> q2 и q2 --c--> q2 реализуют повторение (b|c)*
+   6. q2 --ε--> q3 выходит из цикла к финальному bc
+   7. q3 --b--> q4 читает b, q4 --c--> q5 читает c
+   8. q5 — допускающее, т.к. после последней c слово принимается
+   9. ε-переходы создают недетерминизм: когда читать b из цикла,
+      а когда переходить к финальному bc
+end legend
+
+[*] --> q0
+
+state q0
+state q1
+state q2
+state q3
+state q4
+state q5 <<accept>>
+
+q0 --> q1 : a
+q1 --> q2 : ε
+q2 --> q2 : b
+q2 --> q2 : c
+q2 --> q3 : ε
+q3 --> q4 : b
+q4 --> q5 : c
+@enduml

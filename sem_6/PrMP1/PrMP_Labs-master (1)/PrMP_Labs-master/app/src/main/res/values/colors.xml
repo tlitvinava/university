@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#000000</color>
+
+    <!-- Light theme colors -->
+    <color name="calculator_background">#E6F2FF</color>
+    <color name="calculator_background_light">#F0F8FF</color>
+    <color name="display_background">#FFFFFF</color>
+    <color name="display_text">#2C3E50</color>
+
+    <!-- Button colors for light theme -->
+    <color name="button_number_bg">#FFFFFF</color>
+    <color name="button_number_text">#3498DB</color>
+    <color name="button_operation_bg">#3498DB</color>
+    <color name="button_operation_text">#FFFFFF</color>
+    <color name="button_equals_bg">#2980B9</color>
+    <color name="button_equals_text">#FFFFFF</color>
+
+    <!-- Shadow color -->
+    <color name="shadow_color">#20000000</color>
+
+    <!-- Error color -->
+    <color name="error_red">#FF4444</color>
+
+    <!-- Input field colors -->
+    <color name="input_background">#FFFFFF</color>
+    <color name="input_text">#2C3E50</color>
+    <color name="input_hint">#666666</color>
+</resources>

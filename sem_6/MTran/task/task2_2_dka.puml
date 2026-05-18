@@ -1,0 +1,47 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+  BackgroundColor<<dead>> #F2F2F2
+  BorderColor<<dead>> Gray
+}
+
+legend top right
+  1. Исходное выражение: (a*)|(bc*b)
+  2. Диаграмма показывает ДКА
+  3. q0 — старт и допускающее, т.к. a* содержит пустую строку ε
+  4. qA — состояние после чтения одной или более букв a
+  5. qB — прочитана начальная b, дальше допускаются c* и завершающая b
+  6. qF — допускающее состояние после завершения ветки bc*b
+  7. qd — ловушка для символов, не продолжающих ни одну ветку выражения
+  8. Переходы заданы так, чтобы из каждого состояния по a,b,c был ровно один выход
+end legend
+
+[*] --> q0
+
+state q0 <<accept>>
+state qA <<accept>>
+state qB
+state qF <<accept>>
+state qd <<dead>>
+
+q0 --> qA : a
+q0 --> qB : b
+q0 --> qd : c
+
+qA --> qA : a
+qA --> qd : b,c
+
+qB --> qd : a
+qB --> qF : b
+qB --> qB : c
+
+qF --> qd : a,b,c
+qd --> qd : a,b,c
+@enduml
+

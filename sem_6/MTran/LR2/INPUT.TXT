@@ -1,0 +1,40 @@
+-module(example).
+-export([main/0]).
+
+-define(PI, 3.14159).
+-define(GREETING, "Hello, World!").
+
+main() ->
+    Numbers = [1, 2, 3, 4, 5],
+
+    Person = {
+        name => "Alice",
+        age  => 30,
+        city => "New York"
+    },
+
+    io:format("Squares of numbers: "),
+    lists:foreach(
+        fun(N) -> io:format("~p ", [N * N]) end,
+        Numbers
+    ),
+    io:format("~n"),
+
+    case ?PI > 3 of
+        true  -> io:format("PI is greater than 3.~n");
+        false -> ok
+    end,
+
+    io:format("Person information:~n"),
+    maps:map(
+        fun(Key, Value) ->
+            io:format("~p: ~p~n", [Key, Value]),
+            Value
+        end,
+        Person
+    ),
+
+   x = #23,
+
+    ok.
+    

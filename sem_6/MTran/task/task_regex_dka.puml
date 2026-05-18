@@ -1,0 +1,58 @@
+@startuml
+left to right direction
+hide empty description
+
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  BackgroundColor<<accept>> #E8FFE8
+  BorderColor<<accept>> DarkGreen
+  BackgroundColor<<dead>> #F2F2F2
+  BorderColor<<dead>> Gray
+}
+
+legend top right
+   1. Исходное выражение: a(b|c)*bc
+   2. Диаграмма показывает ДКА, полученный из НКА
+   3. q0 — старт; только a переводит в qA
+   4. qA — прочитана a, начинается (b|c)*bc
+   5. qB — состояние-«развилка»: либо продолжаем (b|c)*,
+      либо начинаем финальный bc
+   6. qC — только цикл (b|c)* (читали c из цикла)
+   7. qF — допускающее: прочитан финальный bc
+      (но возможно продолжение (b|c)*)
+   8. qd — ловушка для недопустимых символов
+   9. Из qF можно вернуться в qB/qC — это правильно,
+      так как после bc может идти ещё (b|c)*bc
+end legend
+
+[*] --> q0
+
+state q0
+state qA
+state qB
+state qC
+state qF <<accept>>
+state qd <<dead>>
+
+q0 --> qA : a
+q0 --> qd : b,c
+
+qA --> qd : a
+qA --> qB : b
+qA --> qC : c
+
+qB --> qd : a
+qB --> qB : b
+qB --> qF : c
+
+qC --> qd : a
+qC --> qB : b
+qC --> qC : c
+
+qF --> qd : a
+qF --> qB : b
+qF --> qC : c
+
+qd --> qd : a,b,c
+@enduml

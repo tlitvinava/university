@@ -1,0 +1,170 @@
+;; =============================================================
+;; Минимальная ABNF-грамматика для языка Erlang
+;; Построена по токенам лексера (файл: lexems) на примере (файл: examples)
+;; =============================================================
+;;
+;; Терминальные символы соответствуют типам токенов из лексера:
+;;
+;;   Id           — идентификатор / атом
+;;   ConstInt     — целочисленный литерал
+;;   ConstFloat   — литерал с плавающей точкой
+;;   ConstString  — строковый литерал
+;;
+;;   KW-module / KW-export / KW-define /          \
+;;   KW-fun / KW-end / KW-case / KW-of /           > тип Keyword,
+;;   KW-true / KW-false                            /  различаются значением
+;;
+;;   Minus        — оператор  -
+;;   Arrow        — операторы -> и =>  (один тип в лексере)
+;;   Assign       — оператор  =
+;;   Mul          — оператор  *
+;;   Gt           — оператор  >
+;;   Question     — оператор  ?
+;;
+;;   LParen       — (      RParen    — )
+;;   LBracket     — [      RBracket  — ]
+;;   LBrace       — {  (лексер: `#{` → LBrace, одиночный `#` → Error)
+;;   RBrace       — }
+;;   Comma        — ,
+;;   Dot          — .
+;;   Colon        — :
+;;   Semicolon    — ;
+;;
+;;   Error        — токен лексической ошибки
+;;   Eof          — конец файла
+;; =============================================================
+
+
+;; ── Точка входа ───────────────────────────────────────────────────────────────
+
+program          = *attribute function-def Eof
+
+
+;; ── Атрибуты модуля ───────────────────────────────────────────────────────────
+
+attribute        = module-attr / export-attr / define-attr
+
+;;  -module(example).
+module-attr      = Minus KW-module  LParen Id RParen Dot
+
+;;  -export([main/0]).
+;;  Примечание: "main/0" — единый токен Id в таблице констант лексера
+export-attr      = Minus KW-export  LParen LBracket Id RBracket RParen Dot
+
+;;  -define(PI, 3.14159).
+;;  -define(GREETING, "Hello, World!").
+define-attr      = Minus KW-define  LParen Id Comma literal RParen Dot
+
+
+;; ── Определение функции ───────────────────────────────────────────────────────
+
+;;  main() -> body.
+function-def     = Id LParen RParen Arrow body Dot
+
+
+;; ── Тело функции ──────────────────────────────────────────────────────────────
+;;
+;;  Тело — запятая-разделённая последовательность операторов.
+;;  Особый случай: токен Error("unterminated string") на строке 39 поглощает
+;;  остаток строки без trailing Comma — следующий оператор идёт без разделителя.
+;;  Это моделируется правилом error-break.
+
+body             = body-item *( Comma body-item )
+                   [ error-break *( Comma body-item ) ]
+
+body-item        = assignment / expr
+
+;;  Обычное присваивание: Id = expr
+;;  Ошибочное RHS:        Id = #invalid  →  Id Assign Error [Id]
+assignment       = Id Assign ( expr / Error [ Id ] )
+
+;;  Msg = "Hello world,  →  Id Assign Error  (без trailing Comma)
+;;  После error-break следующий оператор начинается без запятой
+error-break      = Id Assign Error
+
+
+;; ── Выражения ─────────────────────────────────────────────────────────────────
+
+expr             = list-expr
+                 / map-expr
+                 / call-expr
+                 / fun-expr
+                 / case-expr
+                 / macro-ref
+                 / binary-expr
+                 / atom-expr
+
+
+;; Список:  [1, 2, 3, 4, 5]
+list-expr        = LBracket expr *( Comma expr ) RBracket
+
+
+;; Map:  #{ name => "Alice", age => 30, city => "New York" }
+;;  LBrace токенизируется из `#{`; `}` — RBrace
+map-expr         = LBrace map-pair *( Comma map-pair ) RBrace
+map-pair         = Id Arrow expr
+
+
+;; Вызов функции: io:format("...") / lists:foreach(...) / ok
+call-expr        = callee LParen [ arg-list ] RParen
+callee           = Id Colon Id     ;; квалифицированный: модуль:функция
+                 / Id              ;; локальный
+
+arg-list         = expr *( Comma expr )
+
+
+;; Анонимная функция:
+;;   fun(N)          -> io:format("~p ", [N * N]) end
+;;   fun(Key, Value) -> io:format(...), Value      end
+fun-expr         = KW-fun LParen [ param-list ] RParen Arrow fun-body KW-end
+param-list       = Id *( Comma Id )
+fun-body         = expr *( Comma expr )
+
+
+;; case-выражение:
+;;   case ?PI > 3 of
+;;       true  -> io:format("PI is greater than 3.~n");
+;;       false -> ok
+;;   end
+case-expr        = KW-case case-guard KW-of case-clauses KW-end
+case-guard       = macro-ref binop literal
+case-clauses     = case-clause *( Semicolon case-clause )
+case-clause      = pattern Arrow expr
+
+pattern          = KW-true
+                 / KW-false
+                 / macro-ref
+                 / literal
+                 / Id
+
+
+;; Макрос:  ?PI
+macro-ref        = Question Id
+
+
+;; Бинарная операция:  N * N  /  ?PI > 3
+binary-expr      = expr binop expr
+binop            = Mul / Gt
+
+
+;; Атом или переменная без аргументов: ok / Numbers / Person
+atom-expr        = Id / literal
+
+
+;; ── Литералы ──────────────────────────────────────────────────────────────────
+
+;;  ConstFloat покрывает как 3.14159 (норма), так и 3.  (ошибка лексера #3)
+;;  ConstInt   покрывает как 1,2,3   (норма), так и 0x  (ошибка лексера #4)
+literal          = ConstInt / ConstFloat / ConstString
+
+
+;; =============================================================
+;; Покрытие лексических ошибок из файла lexems:
+;;
+;;  ОШИБКА 1 [37:9]  — '#' (unknown char)     → assignment: Id Assign Error [Id]
+;;  ОШИБКА 2 [39:11] — unterminated string    → error-break: Id Assign Error
+;;  ОШИБКА 3 [41:13] — float ending with '.' → literal: ConstFloat (3.)
+;;  ОШИБКА 4 [43:14] — empty hex after 0x    → literal: ConstInt   (0x)
+;; =============================================================
+
+

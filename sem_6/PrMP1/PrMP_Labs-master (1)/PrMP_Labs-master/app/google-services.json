@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "215921934961",
+    "project_id": "prmp-60f2a",
+    "storage_bucket": "prmp-60f2a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215921934961:android:8e2d6079a13295efbf11d0",
+        "android_client_info": {
+          "package_name": "com.tlitv.mobilelabs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByq9feozk_LbxVtcq-2SqTSCRHwQtJs_M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

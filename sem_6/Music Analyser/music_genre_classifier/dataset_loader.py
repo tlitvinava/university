@@ -2,7 +2,7 @@ import os
 import sys
 import numpy as np
 from pathlib import Path
-from typing import Tuple, List, Optional
+from typing import Tuple, List, Optional, Any
 import shutil
 from tqdm import tqdm
 
@@ -143,9 +143,9 @@ def split_data(X: np.ndarray, y: np.ndarray, test_size: float = 0.2, random_stat
     return train_test_split(X, y, test_size=test_size, random_state=random_state, stratify=y)
 
 
-def normalize_features(X_train: np.ndarray, X_test: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def normalize_features(X_train: np.ndarray, X_test: np.ndarray) -> Tuple[np.ndarray, np.ndarray, Any]:
     from sklearn.preprocessing import StandardScaler
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
-    return X_train_scaled, X_test_scaled
+    return X_train_scaled, X_test_scaled, scaler
