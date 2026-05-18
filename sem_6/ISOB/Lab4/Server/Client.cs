@@ -9,7 +9,7 @@ class Client
 	{
 		IpAddress = ipAddress;
 		this.server = server;
-		server.RegisterClient(this); // Регистрация клиента на сервере
+		server.RegisterClient(this);
 	}
 
 	public void SendMessage(string? message)

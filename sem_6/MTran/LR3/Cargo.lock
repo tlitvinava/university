@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "lr2_lexer"
+name = "lr3_parser"
 version = "0.1.0"

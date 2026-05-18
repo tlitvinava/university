@@ -1,0 +1,34 @@
+# Команды для проверки в redis-cli
+
+# 1. Проверка миграции - ключи сущностей
+KEYS user:*
+KEYS product:*
+KEYS category:*
+KEYS order:*
+
+# 2. Получение данных сущностей
+HGETALL user:1
+HGETALL product:1
+HGETALL category:1
+HGETALL order:1
+
+# 3. Множества
+SMEMBERS users
+SMEMBERS categories
+SMEMBERS products
+SMEMBERS user:1:orders
+SMEMBERS category:1:products
+
+# 4. Топы товаров
+ZRANGE products:by_sales 0 9 WITHSCORES
+ZRANGE products:by_revenue 0 9 WITHSCORES
+ZRANGE products:by_price 0 -1 WITHSCORES
+
+# 5. Заказы пользователя
+ZRANGE user:1:recent_orders 0 -1
+SMEMBERS order:1:items
+HGETALL order_item:1
+HGETALL order_item:2
+
+# 6. Кэш
+KEYS cache:*

@@ -10,7 +10,7 @@ class IpAddressServer
 		string ipAddress;
 		do
 		{
-			int lastOctet = random.Next(0, 256); // Генерируем число от 0 до 255
+			int lastOctet = random.Next(0, 256); 
 			ipAddress = $"192.168.0.{lastOctet}";
 		} while (issuedIpAddresses.Contains(ipAddress));
 

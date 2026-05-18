@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="SqlDialectMappings">
+    <file url="file://$PROJECT_DIR$/../../LR3/01_create_users_and_schemas.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../LR3/02_schema_compare_tables.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../LR3_1/Лабы3-4/lab3.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../LR3_1/Лабы3-4/test_lab3.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../sem6_3/sem6/01_create_user.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../sem6_3/sem6/02_create_schema.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../sem6_3/sem6/03_insert_groups.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../sem6_3/sem6/04_insert_students_with_logging.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../sem6_3/sem6/05_test_rollback.sql" dialect="Oracle" />
+    <file url="file://$PROJECT_DIR$/../../sem6_3/sem6/06_cleanup_schema.sql" dialect="Oracle" />
+  </component>
+</project>

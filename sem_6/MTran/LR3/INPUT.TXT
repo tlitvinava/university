@@ -12,8 +12,8 @@ main() ->
     %% Map с данными о человеке
     Person = #{
         name => "Alice",
-        age  => 30,
-        city => "New York"
+        age  => "30,
+        city => New York"
     },
 
     %% Вычисление квадратов чисел
@@ -33,23 +33,18 @@ main() ->
     %% Перебор map
     io:format("Person information:~n"),
     maps:map(
-        fun(Key, Value) ->
+        fun ->
             io:format("~p: ~p~n", [Key, Value]),
             Value
         end,
         Person
     ),
 
-    %% ОШИБКА 1: Недопустимый символ '#'
     X = #invalid,
-
-    %% ОШИБКА 2: Незакрытая строковая константа
     Msg = "Hello world,
 
-    %% ОШИБКА 3: Число с плавающей точкой, заканчивающееся точкой
     PiBad = 3.,
 
-    %% ОШИБКА 4: Пустое шестнадцатеричное число
     HexBad = 0x,
 
-    ok.
+    ok,

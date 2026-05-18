@@ -1,0 +1,47 @@
+MUSIC GENRE CLASSIFICATION - EXPERIMENT RESULTS
+==================================================
+
+Dataset: GTZAN
+Features: MFCC + Spectral + Chroma (statistical features: mean, variance, std)
+Train/Test split: 80/20
+
+RESULTS:
+--------------------------------------------------
+SVM (RBF):
+  Accuracy:  0.7650
+  Precision: 0.7705
+  Recall:    0.7650
+  F1-Score:  0.7634
+
+Random Forest:
+  Accuracy:  0.7500
+  Precision: 0.7547
+  Recall:    0.7500
+  F1-Score:  0.7477
+
+SVM (Linear):
+  Accuracy:  0.7150
+  Precision: 0.7108
+  Recall:    0.7150
+  F1-Score:  0.7055
+
+K-NN (k=10):
+  Accuracy:  0.6600
+  Precision: 0.6734
+  Recall:    0.6600
+  F1-Score:  0.6551
+
+K-NN (k=5):
+  Accuracy:  0.6450
+  Precision: 0.6574
+  Recall:    0.6450
+  F1-Score:  0.6397
+
+Naive Bayes:
+  Accuracy:  0.5850
+  Precision: 0.5776
+  Recall:    0.5850
+  F1-Score:  0.5787
+
+
+Best: SVM (RBF) (0.7650)

@@ -1,17 +1,15 @@
-use std::collections::HashMap;
+﻿use std::collections::HashMap;
 use std::env;
 use std::fs;
 
-// ==================== ЛЕКСЕР (из LR2) ====================
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TokenType {
     Id,
     Keyword,
     ConstInt,
     ConstFloat,
     ConstString,
-    ConstBit,
+
     Assign,
     Plus,
     Mul,
@@ -35,8 +33,9 @@ enum TokenType {
     RBrace,
     Exclamation,
     Question,
+    Hash,
     Eof,
-    Error(String),
+    Error,
 }
 
 #[derive(Debug, Clone)]
@@ -120,6 +119,40 @@ impl Lexer {
         self.errors.push(error_msg);
     }
 
+    fn add_keyword(&mut self, keyword: String) {
+        if !self.keywords.contains_key(&keyword) {
+            let idx = self.keywords.len() + 1;
+            self.keywords.insert(keyword.clone(), idx);
+            self.keyword_list.push(keyword);
+        }
+    }
+
+    fn add_constant(&mut self, name: String, const_type: String) -> usize {
+        if let Some(&idx) = self.constant_map.get(&name) {
+            return idx;
+        }
+        let idx = self.constants.len() + 1;
+        self.constant_map.insert(name.clone(), idx);
+        self.constants.push((name, const_type));
+        idx
+    }
+
+    fn add_delimiter(&mut self, delim: String) {
+        if !self.delimiters.contains_key(&delim) {
+            let idx = self.delimiters.len() + 1;
+            self.delimiters.insert(delim.clone(), idx);
+            self.delimiter_list.push(delim);
+        }
+    }
+
+    fn add_operator(&mut self, op: String) {
+        if !self.operators.contains_key(&op) {
+            let idx = self.operators.len() + 1;
+            self.operators.insert(op.clone(), idx);
+            self.operator_list.push(op);
+        }
+    }
+
     fn is_keyword(word: &str) -> bool {
         matches!(word,
             "module" | "export" | "import" | "define" | "record" | "when" | "if" | "case" | "of" | "end"
@@ -170,6 +203,44 @@ impl Lexer {
         Err("Незакрытая строковая константа".to_string())
     }
 
+    fn read_quoted_atom(&mut self, line: usize, col: usize) -> Result<String, String> {
+        let mut atom = String::new();
+        let mut escaped = false;
+
+        while let Some(c) = self.peek() {
+            if !escaped && c == '\'' {
+                self.advance();
+                return Ok(atom);
+            } else if !escaped && c == '\\' {
+                self.advance();
+                escaped = true;
+                continue;
+            } else if escaped {
+                match c {
+                    'n' => atom.push('\n'),
+                    't' => atom.push('\t'),
+                    '\\' => atom.push('\\'),
+                    '\'' => atom.push('\''),
+                    _ => {
+                        self.add_error(
+                            format!("Неизвестная escape-последовательность в атоме: '\\{}'", c),
+                            line,
+                            col,
+                        );
+                        atom.push(c);
+                    }
+                }
+                escaped = false;
+                self.advance();
+            } else {
+                atom.push(c);
+                self.advance();
+            }
+        }
+
+        Err("Незакрытый атом (отсутствует закрывающая кавычка)".to_string())
+    }
+
     fn next_token(&mut self) -> Token {
         self.skip_whitespace();
         let line = self.line;
@@ -193,10 +264,24 @@ impl Lexer {
                 }
                 return self.next_token();
             }
+            Some('#') => {
+                self.advance();
+                let op = "#".to_string();
+                self.add_operator(op.clone());
+                Token {
+                    token_type: TokenType::Hash,
+                    value: "#".to_string(),
+                    lexeme: "#".to_string(),
+                    line,
+                    col,
+                }
+            }
             Some('=') => {
                 self.advance();
                 if self.peek() == Some('>') {
                     self.advance();
+                    let op = "=>".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Arrow,
                         value: "=>".to_string(),
@@ -205,6 +290,8 @@ impl Lexer {
                         col,
                     }
                 } else {
+                    let op = "=".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Assign,
                         value: "=".to_string(),
@@ -218,6 +305,8 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('>') {
                     self.advance();
+                    let op = "->".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Arrow,
                         value: "->".to_string(),
@@ -234,6 +323,8 @@ impl Lexer {
                     }
                     return self.next_token();
                 } else {
+                    let op = "-".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Minus,
                         value: "-".to_string(),
@@ -247,6 +338,8 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('=') {
                     self.advance();
+                    let op = "<=".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Le,
                         value: "<=".to_string(),
@@ -256,6 +349,8 @@ impl Lexer {
                     }
                 } else if self.peek() == Some('-') {
                     self.advance();
+                    let op = "<-".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Arrow,
                         value: "<-".to_string(),
@@ -264,6 +359,8 @@ impl Lexer {
                         col,
                     }
                 } else {
+                    let op = "<".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Lt,
                         value: "<".to_string(),
@@ -277,6 +374,8 @@ impl Lexer {
                 self.advance();
                 if self.peek() == Some('=') {
                     self.advance();
+                    let op = ">=".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Ge,
                         value: ">=".to_string(),
@@ -285,6 +384,8 @@ impl Lexer {
                         col,
                     }
                 } else {
+                    let op = ">".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Gt,
                         value: ">".to_string(),
@@ -296,6 +397,8 @@ impl Lexer {
             }
             Some(':') => {
                 self.advance();
+                let delim = ":".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::Colon,
                     value: ":".to_string(),
@@ -306,6 +409,8 @@ impl Lexer {
             }
             Some('.') => {
                 self.advance();
+                let delim = ".".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::Dot,
                     value: ".".to_string(),
@@ -316,6 +421,8 @@ impl Lexer {
             }
             Some(',') => {
                 self.advance();
+                let delim = ",".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::Comma,
                     value: ",".to_string(),
@@ -326,6 +433,8 @@ impl Lexer {
             }
             Some(';') => {
                 self.advance();
+                let delim = ";".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::Semicolon,
                     value: ";".to_string(),
@@ -336,6 +445,8 @@ impl Lexer {
             }
             Some('|') => {
                 self.advance();
+                let op = "|".to_string();
+                self.add_operator(op.clone());
                 Token {
                     token_type: TokenType::Pipe,
                     value: "|".to_string(),
@@ -346,6 +457,8 @@ impl Lexer {
             }
             Some('(') => {
                 self.advance();
+                let delim = "(".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::LParen,
                     value: "(".to_string(),
@@ -356,6 +469,8 @@ impl Lexer {
             }
             Some(')') => {
                 self.advance();
+                let delim = ")".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::RParen,
                     value: ")".to_string(),
@@ -366,6 +481,8 @@ impl Lexer {
             }
             Some('[') => {
                 self.advance();
+                let delim = "[".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::LBracket,
                     value: "[".to_string(),
@@ -376,6 +493,8 @@ impl Lexer {
             }
             Some(']') => {
                 self.advance();
+                let delim = "]".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::RBracket,
                     value: "]".to_string(),
@@ -386,6 +505,8 @@ impl Lexer {
             }
             Some('{') => {
                 self.advance();
+                let delim = "{".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::LBrace,
                     value: "{".to_string(),
@@ -396,6 +517,8 @@ impl Lexer {
             }
             Some('}') => {
                 self.advance();
+                let delim = "}".to_string();
+                self.add_delimiter(delim.clone());
                 Token {
                     token_type: TokenType::RBrace,
                     value: "}".to_string(),
@@ -406,6 +529,8 @@ impl Lexer {
             }
             Some('+') => {
                 self.advance();
+                let op = "+".to_string();
+                self.add_operator(op.clone());
                 Token {
                     token_type: TokenType::Plus,
                     value: "+".to_string(),
@@ -416,6 +541,8 @@ impl Lexer {
             }
             Some('*') => {
                 self.advance();
+                let op = "*".to_string();
+                self.add_operator(op.clone());
                 Token {
                     token_type: TokenType::Mul,
                     value: "*".to_string(),
@@ -435,6 +562,8 @@ impl Lexer {
                     }
                     return self.next_token();
                 } else {
+                    let op = "/".to_string();
+                    self.add_operator(op.clone());
                     Token {
                         token_type: TokenType::Div,
                         value: "/".to_string(),
@@ -446,6 +575,8 @@ impl Lexer {
             }
             Some('!') => {
                 self.advance();
+                let op = "!".to_string();
+                self.add_operator(op.clone());
                 Token {
                     token_type: TokenType::Exclamation,
                     value: "!".to_string(),
@@ -456,12 +587,128 @@ impl Lexer {
             }
             Some('?') => {
                 self.advance();
+                let op = "?".to_string();
+                self.add_operator(op.clone());
                 Token {
                     token_type: TokenType::Question,
                     value: "?".to_string(),
                     lexeme: "?".to_string(),
                     line,
                     col,
+                }
+            }
+            Some('$') => {
+                self.advance();
+                if let Some(c) = self.peek() {
+                    let ch = if c == '\\' {
+                        self.advance();
+                        match self.peek() {
+                            Some('n') => {
+                                self.advance();
+                                '\n'
+                            }
+                            Some('t') => {
+                                self.advance();
+                                '\t'
+                            }
+                            Some('r') => {
+                                self.advance();
+                                '\r'
+                            }
+                            Some('\\') => {
+                                self.advance();
+                                '\\'
+                            }
+                            Some('\'') => {
+                                self.advance();
+                                '\''
+                            }
+                            Some(c) => {
+                                self.advance();
+                                c
+                            }
+                            None => {
+                                self.add_error("Незавершенный escape-символ в литерале $".to_string(), line, col);
+                                return Token {
+                                    token_type: TokenType::Error,
+                                    value: "ERROR".to_string(),
+                                    lexeme: "ERROR".to_string(),
+                                    line,
+                                    col,
+                                };
+                            }
+                        }
+                    } else {
+                        self.advance();
+                        c
+                    };
+                    let idx = self.add_constant(format!("${}", ch), "CHAR".to_string());
+                    Token {
+                        token_type: TokenType::ConstInt,
+                        value: format!("<CONST,{}>", idx),
+                        lexeme: format!("${}", ch),
+                        line,
+                        col,
+                    }
+                } else {
+                    self.add_error("Литерал $ должен содержать символ после $".to_string(), line, col);
+                    Token {
+                        token_type: TokenType::Error,
+                        value: "ERROR".to_string(),
+                        lexeme: "ERROR".to_string(),
+                        line,
+                        col,
+                    }
+                }
+            }
+            Some('"') => {
+                self.advance();
+                match self.read_string(line, col) {
+                    Ok(s) => {
+                        let idx = self.add_constant(format!("\"{}\"", s), "STRING".to_string());
+                        Token {
+                            token_type: TokenType::ConstString,
+                            value: format!("<STRING,{}>", idx),
+                            lexeme: format!("\"{}\"", s),
+                            line,
+                            col,
+                        }
+                    }
+                    Err(err) => {
+                        self.add_error(err, line, col);
+                        Token {
+                            token_type: TokenType::Error,
+                            value: "ERROR".to_string(),
+                            lexeme: "ERROR".to_string(),
+                            line,
+                            col,
+                        }
+                    }
+                }
+            }
+            Some('\'') => {
+                self.advance();
+                match self.read_quoted_atom(line, col) {
+                    Ok(atom) => {
+                        let idx = self.add_constant(format!("'{}'", atom), "ATOM".to_string());
+                        Token {
+                            token_type: TokenType::ConstString,
+                            value: format!("<ATOM,{}>", idx),
+                            lexeme: format!("'{}'", atom),
+                            line,
+                            col,
+                        }
+                    }
+                    Err(err) => {
+                        self.add_error(err, line, col);
+                        Token {
+                            token_type: TokenType::Error,
+                            value: "ERROR".to_string(),
+                            lexeme: "ERROR".to_string(),
+                            line,
+                            col,
+                        }
+                    }
                 }
             }
             Some(c) if c.is_ascii_digit() => {
@@ -613,7 +860,7 @@ impl Lexer {
                     col,
                 );
                 Token {
-                    token_type: TokenType::Error(format!("unknown:{}", c)),
+                    token_type: TokenType::Error,
                     value: "ERROR".to_string(),
                     lexeme: c.to_string(),
                     line,
@@ -636,37 +883,19 @@ impl Lexer {
         tokens
     }
 
-    fn add_keyword(&mut self, keyword: String) {
-        if !self.keywords.contains_key(&keyword) {
-            let idx = self.keywords.len() + 1;
-            self.keywords.insert(keyword.clone(), idx);
-            self.keyword_list.push(keyword);
-        }
-    }
-
-    fn add_constant(&mut self, name: String, const_type: String) -> usize {
-        if let Some(&idx) = self.constant_map.get(&name) {
-            return idx;
-        }
-        let idx = self.constants.len() + 1;
-        self.constant_map.insert(name.clone(), idx);
-        self.constants.push((name, const_type));
-        idx
-    }
-
     fn print_keywords(&self) {
         println!("\nТАБЛИЦА КЛЮЧЕВЫХ СЛОВ");
         println!("{:^6} {:<30}", "#", "Keyword");
-        println!("{}", "-".repeat(38));
+        // println!("{}", "-".repeat(38));
         for (i, kw) in self.keyword_list.iter().enumerate() {
             println!("{:^6} {:<30}", i + 1, kw);
         }
     }
 
     fn print_constants(&self) {
-        println!("\nТАБЛИЦА КОНСТАНТ");
-        println!("{:^6} {:<30} {:<12}", "#", "Constant", "Type");
-        println!("{}", "-".repeat(52));
+        println!("\nТАБЛИЦА ИМЕН");
+        println!("{:^6} {:<30} {:<12}", "#", "Name", "Type");
+        // println!("{}", "-".repeat(52));
         for (i, (name, tp)) in self.constants.iter().enumerate() {
             println!("{:^6} {:<30} {:<12}", i + 1, name, tp);
         }
@@ -675,7 +904,7 @@ impl Lexer {
     fn print_delimiters(&self) {
         println!("\nТАБЛИЦА РАЗДЕЛИТЕЛЕЙ");
         println!("{:^6} {:<20}", "#", "Delimiter");
-        println!("{}", "-".repeat(28));
+        // println!("{}", "-".repeat(28));
         for (i, delim) in self.delimiter_list.iter().enumerate() {
             println!("{:^6} {:<20}", i + 1, delim);
         }
@@ -684,7 +913,7 @@ impl Lexer {
     fn print_operators(&self) {
         println!("\nТАБЛИЦА ОПЕРАТОРОВ");
         println!("{:^6} {:<20}", "#", "Operator");
-        println!("{}", "-".repeat(28));
+        // println!("{}", "-".repeat(28));
         for (i, op) in self.operator_list.iter().enumerate() {
             println!("{:^6} {:<20}", i + 1, op);
         }
@@ -695,41 +924,205 @@ impl Lexer {
             println!("\nЛЕКСИЧЕСКИХ ОШИБОК НЕ ОБНАРУЖЕНО");
         } else {
             println!("\nОБНАРУЖЕНЫ ЛЕКСИЧЕСКИЕ ОШИБКИ ({}):", self.errors.len());
-            println!("{}", "=".repeat(60));
+            // println!("{}", "=".repeat(60));
             for error in &self.errors {
                 println!("{}", error);
             }
-            println!("{}", "=".repeat(60));
+            // println!("{}", "=".repeat(60));
         }
     }
 }
 
-// ==================== СИНТАКСИЧЕСКИЙ АНАЛИЗАТОР (LL(1) табличный метод) ====================
+fn print_tokens(tokens: &[Token]) {
+    print!("\nЛЕКСЕМЫ: ");
+    for t in tokens {
+        if t.token_type == TokenType::Eof {
+            print!("<EOF>");
+        } else {
+            print!("{} ", t.value);
+        }
+    }
+    println!();
 
-#[derive(Debug, Clone, PartialEq, Hash, Eq)]
-enum NonTerminal {
-    Program,
-    ModuleDecl,
-    ExportDecl,
-    StmtList,
-    Stmt,
-    Expr,
-    ExprTail,
-    Term,
-    TermTail,
-    Factor,
-    Atom,
-    List,
-    Map,
+    println!("\nТАБЛИЦА ТОКЕНОВ:");
+    println!(
+        "{:^8} {:^20} {:^30} {:^8} {:^8}",
+        "#", "ТИП", "ЗНАЧЕНИЕ", "СТР", "КОЛ"
+    );
+    // println!("{}", "-".repeat(80));
+
+    for (i, t) in tokens.iter().enumerate() {
+        let type_str = format!("{:?}", t.token_type);
+        println!(
+            "{:^8} {:^20} {:^30} {:^8} {:^8}",
+            i + 1,
+            if type_str.len() > 20 {
+                &type_str[..17]
+            } else {
+                &type_str
+            },
+            t.value,
+            t.line,
+            t.col
+        );
+    }
 }
+
+// ==================== СИНТАКСИЧЕСКИЙ АНАЛИЗАТОР (LL(1)) ====================
 
 #[derive(Debug, Clone)]
-enum ParseTreeNode {
-    Terminal(Token),
-    NonTerminal(NonTerminal, Vec<ParseTreeNode>),
+enum ASTNode {
+    Assignment { id: String, expr: Box<ASTNode> },
+    BinOp { op: String, left: Box<ASTNode>, right: Box<ASTNode> },
+    Id(String),
+    Const(String),
+    StringLit(String),
+    List(Vec<ASTNode>),
+    Tuple(Vec<ASTNode>),
+    Map(Vec<(ASTNode, ASTNode)>),
+    Call { module: Option<String>, func: String, args: Vec<ASTNode> },
+    Case { expr: Box<ASTNode>, clauses: Vec<(ASTNode, Box<ASTNode>)> },
+    Fun { args: Vec<String>, body: Box<ASTNode> },
+    Attribute { name: String, args: Vec<ASTNode> },
+    Export(Vec<(String, usize)>),
+    Define { name: String, value: Box<ASTNode> },
+    MacroVar(String),
+    FunctionDef { name: String, args: Vec<String>, body: Vec<ASTNode> },
+    Condition { op: String, left: Box<ASTNode>, right: Box<ASTNode> },
+    Seq(Vec<ASTNode>),
+    Import { module: String, functions: Vec<(String, usize)> },
+    Error,
 }
 
-type LL1Table = HashMap<(NonTerminal, TokenType), Vec<NonTerminal>>;
+impl ASTNode {
+    fn print(&self, prefix: &str, is_last: bool) {
+        let connector = if is_last { "└─ " } else { "├─ " };
+        let cp = format!("{}│   ", prefix);
+        let lp = format!("{}    ", prefix);
+        match self {
+            ASTNode::Assignment { id, expr } => {
+                println!("{}└─ =", prefix);
+                println!("{}   └─ ID: {}", cp, id);
+                expr.print(&lp, true);
+            }
+            ASTNode::BinOp { op, left, right } => {
+                println!("{}{}{}", prefix, connector, op);
+                left.print(&cp, false);
+                right.print(&lp, true);
+            }
+            ASTNode::Condition { op, left, right } => {
+                println!("{}{}{} (сравнение)", prefix, connector, op);
+                left.print(&cp, false);
+                right.print(&lp, true);
+            }
+            ASTNode::Id(name) => {
+                println!("{}└─ ID: {}", prefix, name);
+            }
+            ASTNode::Const(val) => {
+                println!("{}└─ CONST: {}", prefix, val);
+            }
+            ASTNode::StringLit(s) => {
+                println!("{}└─ STRING: \"{}\"", prefix, s);
+            }
+            ASTNode::List(items) => {
+                println!("{}{}list [{}]", prefix, connector, items.len());
+                for (i, item) in items.iter().enumerate() {
+                    item.print(&lp, i == items.len() - 1);
+                }
+            }
+            ASTNode::Tuple(items) => {
+                println!("{}{}tuple {{{}}}", prefix, connector, items.len());
+                for (i, item) in items.iter().enumerate() {
+                    item.print(&lp, i == items.len() - 1);
+                }
+            }
+            ASTNode::Map(pairs) => {
+                println!("{}{}map #{{{}}}", prefix, connector, pairs.len());
+                let last_idx = pairs.len().saturating_sub(1);
+                for (i, (k, v)) in pairs.iter().enumerate() {
+                    let pair_conn = if i == last_idx { "└─ " } else { "├─ " };
+                    let child_prefix = if i == last_idx { "   " } else { "│  " };
+                    println!("{}   {}пара {}:", lp, pair_conn, i + 1);
+                    println!("{}   {}  ├─ ключ:", lp, child_prefix);
+                    k.print(&format!("{}   {}  │  ", lp, child_prefix), true);
+                    println!("{}   {}  └─ значение:", lp, child_prefix);
+                    v.print(&format!("{}   {}     ", lp, child_prefix), true);
+                }
+            }
+            ASTNode::Call { module, func, args } => {
+                let name = match module {
+                    Some(m) => format!("{}:{}", m, func),
+                    None => func.clone(),
+                };
+                println!("{}{}вызов: {} ({})", prefix, connector, name, args.len());
+                for (i, arg) in args.iter().enumerate() {
+                    arg.print(&lp, i == args.len() - 1);
+                }
+            }
+            ASTNode::Case { expr, clauses } => {
+                println!("{}{}case ({} clauses)", prefix, connector, clauses.len());
+                println!("{}   └─ выражение:", lp);
+                expr.print(&format!("{}      ", lp), true);
+                for (i, (pat, body)) in clauses.iter().enumerate() {
+                    println!("{}   ├─ clause {}: pattern = ", lp, i + 1);
+                    pat.print(&format!("{}   │   ", lp), false);
+                    body.print(&format!("{}   │   ", lp), true);
+                }
+            }
+            ASTNode::Fun { args, body } => {
+                println!("{}{}fun ({})", prefix, connector, args.len());
+                println!("{}   └─ тело:", lp);
+                body.print(&format!("{}      ", lp), true);
+            }
+            ASTNode::Attribute { name, args } => {
+                println!("{}{}-{}({})", prefix, connector, name, args.len());
+            }
+            ASTNode::MacroVar(name) => {
+                println!("{}└─ ?{}", prefix, name);
+            }
+            ASTNode::FunctionDef { name, args, body } => {
+                println!("{}{}функция: {}({})", prefix, connector, name, args.join(", "));
+                if body.len() == 1 {
+                    println!("{}   └─ тело:", lp);
+                    body[0].print(&format!("{}      ", lp), true);
+                } else {
+                    println!("{}   └─ тело ({} выражения):", lp, body.len());
+                    for (i, expr) in body.iter().enumerate() {
+                        expr.print(&format!("{}   {}  ", lp, if i == body.len() - 1 { " " } else { "│" }), i == body.len() - 1);
+                    }
+                }
+            }
+            ASTNode::Seq(items) => {
+                println!("{}{}seq ({} выражений)", prefix, connector, items.len());
+                for (i, item) in items.iter().enumerate() {
+                    item.print(&lp, i == items.len() - 1);
+                }
+            }
+            ASTNode::Export(items) => {
+                println!("{}{}export {:?}", prefix, connector, items);
+            }
+            ASTNode::Define { name, value } => {
+                println!("{}{}define: {}", prefix, connector, name);
+                println!("{}   └─ значение:", lp);
+                value.print(&format!("{}      ", lp), true);
+            }
+            ASTNode::Import { module, functions } => {
+                println!("{}{}import: {}", prefix, connector, module);
+                println!("{}   └─ функции: {:?}", lp, functions);
+            }
+            ASTNode::Error => {
+                println!("{}└─ ERROR", prefix);
+            }
+        }
+    }
+
+    fn print_tree(&self) {
+        println!("\nДЕРЕВО РАЗБОРА:");
+        // println!("{}", "=".repeat(50));
+        self.print("", true);
+        // println!("{}", "=".repeat(50));
+    }
+}
 
 struct Parser {
     tokens: Vec<Token>,
@@ -739,506 +1132,1059 @@ struct Parser {
 
 impl Parser {
     fn new(tokens: Vec<Token>) -> Self {
-        Parser {
-            tokens,
-            pos: 0,
-            errors: Vec::new(),
-        }
+        Parser { tokens, pos: 0, errors: Vec::new() }
     }
 
-    fn current_token(&self) -> &Token {
-        self.tokens.get(self.pos).unwrap_or(self.tokens.last().unwrap())
+    fn current(&self) -> &Token {
+        self.tokens.get(self.pos).unwrap()
     }
 
-    fn consume(&mut self, expected: TokenType) -> Option<Token> {
-        let token = self.current_token().clone();
-        if std::mem::discriminant(&token.token_type) == std::mem::discriminant(&expected) {
+    fn peek(&self, ahead: usize) -> Option<&Token> {
+        self.tokens.get(self.pos + ahead)
+    }
+
+    fn expect(&mut self, tt: TokenType, msg: &str) -> bool {
+        if self.current().token_type == tt {
             self.pos += 1;
-            Some(token)
+            true
         } else {
             self.errors.push(format!(
-                "СИНТАКСИЧЕСКАЯ ОШИБКА [{}:{}]: ожидался токен {:?}, найден {:?}",
-                token.line, token.col, expected, token.token_type
+                "{}: получен {:?} ({}) в [{}:{}]",
+                msg, self.current().token_type, self.current().lexeme,
+                self.current().line, self.current().col
             ));
-            None
+            false
         }
     }
 
-    fn build_ll1_table() -> LL1Table {
-        let mut table: LL1Table = HashMap::new();
-
-        // Program -> ModuleDecl ExportDecl StmtList
-        table.insert(
-            (NonTerminal::Program, TokenType::Keyword),
-            vec![NonTerminal::ModuleDecl, NonTerminal::ExportDecl, NonTerminal::StmtList],
-        );
-
-        // ModuleDecl -> module ( Id ) .
-        table.insert(
-            (NonTerminal::ModuleDecl, TokenType::Keyword),
-            vec![NonTerminal::ModuleDecl],
-        );
-
-        // ExportDecl -> export ( [ ... ] ) . | ε
-        table.insert(
-            (NonTerminal::ExportDecl, TokenType::Keyword),
-            vec![NonTerminal::ExportDecl],
-        );
-        table.insert(
-            (NonTerminal::ExportDecl, TokenType::Eof),
-            vec![],  // ε
-        );
-
-        // StmtList -> Stmt StmtList | ε
-        table.insert(
-            (NonTerminal::StmtList, TokenType::Id),
-            vec![NonTerminal::Stmt, NonTerminal::StmtList],
-        );
-        table.insert(
-            (NonTerminal::StmtList, TokenType::Keyword),
-            vec![NonTerminal::Stmt, NonTerminal::StmtList],
-        );
-        table.insert(
-            (NonTerminal::StmtList, TokenType::Eof),
-            vec![],  // ε
-        );
-
-        // Stmt -> Id = Expr . | Id ( ) Arrow ... | Keyword ...
-        table.insert(
-            (NonTerminal::Stmt, TokenType::Id),
-            vec![NonTerminal::Stmt],
-        );
-        table.insert(
-            (NonTerminal::Stmt, TokenType::Keyword),
-            vec![NonTerminal::Stmt],
-        );
-
-        // Expr -> Term ExprTail
-        table.insert(
-            (NonTerminal::Expr, TokenType::Id),
-            vec![NonTerminal::Term, NonTerminal::ExprTail],
-        );
-        table.insert(
-            (NonTerminal::Expr, TokenType::ConstInt),
-            vec![NonTerminal::Term, NonTerminal::ExprTail],
-        );
-        table.insert(
-            (NonTerminal::Expr, TokenType::ConstFloat),
-            vec![NonTerminal::Term, NonTerminal::ExprTail],
-        );
-        table.insert(
-            (NonTerminal::Expr, TokenType::ConstString),
-            vec![NonTerminal::Term, NonTerminal::ExprTail],
-        );
-        table.insert(
-            (NonTerminal::Expr, TokenType::LParen),
-            vec![NonTerminal::Term, NonTerminal::ExprTail],
-        );
-
-        // ExprTail -> (+|-) Term ExprTail | ε
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::Plus),
-            vec![NonTerminal::ExprTail],
-        );
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::Minus),
-            vec![NonTerminal::ExprTail],
-        );
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::RParen),
-            vec![],  // ε
-        );
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::Comma),
-            vec![],  // ε
-        );
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::Dot),
-            vec![],  // ε
-        );
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::RBracket),
-            vec![],  // ε
-        );
-        table.insert(
-            (NonTerminal::ExprTail, TokenType::RBrace),
-            vec![],  // ε
-        );
-
-        // Term -> Factor TermTail
-        table.insert(
-            (NonTerminal::Term, TokenType::Id),
-            vec![NonTerminal::Factor, NonTerminal::TermTail],
-        );
-        table.insert(
-            (NonTerminal::Term, TokenType::ConstInt),
-            vec![NonTerminal::Factor, NonTerminal::TermTail],
-        );
-        table.insert(
-            (NonTerminal::Term, TokenType::ConstFloat),
-            vec![NonTerminal::Factor, NonTerminal::TermTail],
-        );
-        table.insert(
-            (NonTerminal::Term, TokenType::ConstString),
-            vec![NonTerminal::Factor, NonTerminal::TermTail],
-        );
-        table.insert(
-            (NonTerminal::Term, TokenType::LParen),
-            vec![NonTerminal::Factor, NonTerminal::TermTail],
-        );
-
-        // TermTail -> (*|/) Factor TermTail | ε
-        table.insert(
-            (NonTerminal::TermTail, TokenType::Mul),
-            vec![NonTerminal::TermTail],
-        );
-        table.insert(
-            (NonTerminal::TermTail, TokenType::Div),
-            vec![NonTerminal::TermTail],
-        );
-        table.insert(
-            (NonTerminal::TermTail, TokenType::Plus),
-            vec![],  // ε
-        );
-        table.insert(
-            (NonTerminal::TermTail, TokenType::Minus),
-            vec![],  // ε
-        );
-        table.insert(
-            (NonTerminal::TermTail, TokenType::RParen),
-            vec![],  // ε
-        );
-
-        // Factor -> Atom | ( Expr ) | List | Map
-        table.insert(
-            (NonTerminal::Factor, TokenType::Id),
-            vec![NonTerminal::Atom],
-        );
-        table.insert(
-            (NonTerminal::Factor, TokenType::ConstInt),
-            vec![NonTerminal::Atom],
-        );
-        table.insert(
-            (NonTerminal::Factor, TokenType::ConstFloat),
-            vec![NonTerminal::Atom],
-        );
-        table.insert(
-            (NonTerminal::Factor, TokenType::ConstString),
-            vec![NonTerminal::Atom],
-        );
-        table.insert(
-            (NonTerminal::Factor, TokenType::LParen),
-            vec![NonTerminal::Factor],
-        );
-        table.insert(
-            (NonTerminal::Factor, TokenType::LBracket),
-            vec![NonTerminal::List],
-        );
-        table.insert(
-            (NonTerminal::Factor, TokenType::LBrace),
-            vec![NonTerminal::Map],
-        );
-
-        table
-    }
-
-    fn parse_with_table(&mut self, nt: NonTerminal, table: &LL1Table) -> ParseTreeNode {
-        let token = self.current_token();
-        let key = (nt.clone(), token.token_type.clone());
-
-        if let Some(production) = table.get(&key) {
-            if production.is_empty() {
-                return ParseTreeNode::NonTerminal(nt, vec![]);
+    fn skip_errors(&mut self) {
+        let mut depth = 0;
+        let start_pos = self.pos;
+        
+        while self.pos < self.tokens.len() {
+            let tt = self.current().token_type;
+            if tt == TokenType::Eof { 
+                break; 
             }
-            let mut children = Vec::new();
-            for symbol in production {
-                match symbol {
-                    NonTerminal::Program => {
-                        children.push(self.parse_with_table(NonTerminal::Program, table));
-                    }
-                    NonTerminal::ModuleDecl => {
-                        children.push(self.parse_module_decl());
-                    }
-                    NonTerminal::ExportDecl => {
-                        children.push(self.parse_export_decl());
-                    }
-                    NonTerminal::StmtList => {
-                        children.push(self.parse_with_table(NonTerminal::StmtList, table));
-                    }
-                    NonTerminal::Stmt => {
-                        children.push(self.parse_stmt());
-                    }
-                    NonTerminal::Expr => {
-                        children.push(self.parse_with_table(NonTerminal::Expr, table));
-                    }
-                    NonTerminal::ExprTail => {
-                        children.push(self.parse_with_table(NonTerminal::ExprTail, table));
-                    }
-                    NonTerminal::Term => {
-                        children.push(self.parse_with_table(NonTerminal::Term, table));
-                    }
-                    NonTerminal::TermTail => {
-                        children.push(self.parse_with_table(NonTerminal::TermTail, table));
-                    }
-                    NonTerminal::Factor => {
-                        children.push(self.parse_with_table(NonTerminal::Factor, table));
-                    }
-                    NonTerminal::Atom => {
-                        children.push(self.parse_atom());
-                    }
-                    NonTerminal::List => {
-                        children.push(self.parse_list());
-                    }
-                    NonTerminal::Map => {
-                        children.push(self.parse_map());
-                    }
+            
+            if tt == TokenType::Semicolon || tt == TokenType::Dot {
+                self.pos += 1;
+                if depth == 0 {
+                    break;
                 }
+            } 
+            else if tt == TokenType::LParen || tt == TokenType::LBracket || tt == TokenType::LBrace {
+                depth += 1;
+                self.pos += 1;
             }
-            ParseTreeNode::NonTerminal(nt, children)
-        } else {
-            self.errors.push(format!(
-                "СИНТАКСИЧЕСКАЯ ОШИБКА [{}:{}]: неожиданный токен {:?}",
-                token.line, token.col, token.token_type
-            ));
+            else if tt == TokenType::RParen || tt == TokenType::RBracket || tt == TokenType::RBrace {
+                if depth > 0 {
+                    depth -= 1;
+                }
+                self.pos += 1;
+            }
+            else {
+                self.pos += 1;
+            }
+        }
+        
+        if self.pos == start_pos {
             self.pos += 1;
-            ParseTreeNode::NonTerminal(nt, vec![])
         }
     }
 
-    fn parse_module_decl(&mut self) -> ParseTreeNode {
-        let mut children = Vec::new();
-        if let Some(t) = self.consume(TokenType::Keyword) {
-            children.push(ParseTreeNode::Terminal(t));
+    fn parse_comma_separated<F>(&mut self, open: TokenType, close: TokenType, parser: F) -> Vec<ASTNode>
+    where
+        F: Fn(&mut Parser) -> ASTNode,
+    {
+        let mut items = Vec::new();
+        
+        if !self.expect(open, &format!("Ожидался {:?}", open)) {
+            return items;
         }
-        if let Some(t) = self.consume(TokenType::LParen) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::Id) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::RParen) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::Dot) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        ParseTreeNode::NonTerminal(NonTerminal::ModuleDecl, children)
-    }
-
-    fn parse_export_decl(&mut self) -> ParseTreeNode {
-        let mut children = Vec::new();
-        if let Some(t) = self.consume(TokenType::Keyword) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::LParen) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::LBracket) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        while self.pos < self.tokens.len() - 1 {
-            let t = self.current_token().clone();
-            if t.token_type == TokenType::RBracket {
+        
+        let mut first = true;
+        loop {
+            if self.pos >= self.tokens.len() {
+                self.errors.push("Неожиданный конец файла".to_string());
                 break;
             }
-            children.push(ParseTreeNode::Terminal(t));
-            self.pos += 1;
+            
+            if self.current().token_type == close {
+                self.pos += 1;
+                break;
+            }
+            
+            if !first {
+                if self.current().token_type == TokenType::Comma {
+                    self.pos += 1;
+                } else {
+                    break;
+                }
+            }
+            first = false;
+            
+            if self.pos >= self.tokens.len() {
+                break;
+            }
+            
+            if self.current().token_type == close {
+                self.pos += 1;
+                break;
+            }
+            
+            items.push(parser(self));
         }
-        if let Some(t) = self.consume(TokenType::RBracket) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::RParen) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        if let Some(t) = self.consume(TokenType::Dot) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        ParseTreeNode::NonTerminal(NonTerminal::ExportDecl, children)
+        
+        items
     }
 
-    fn parse_stmt(&mut self) -> ParseTreeNode {
-        let token = self.current_token().clone();
-        match token.token_type {
-            TokenType::Keyword if token.lexeme == "define" => {
-                let mut children = Vec::new();
-                if let Some(t) = self.consume(TokenType::Keyword) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::LParen) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::Id) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::Comma) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::ConstString) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::RParen) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                if let Some(t) = self.consume(TokenType::Dot) {
-                    children.push(ParseTreeNode::Terminal(t));
-                }
-                ParseTreeNode::NonTerminal(NonTerminal::Stmt, children)
-            }
-            TokenType::Id | TokenType::Keyword => {
-                let mut children = Vec::new();
-                children.push(ParseTreeNode::Terminal(token.clone()));
+    fn parse_qualified_call(&mut self, module: String) -> Option<ASTNode> {
+        if self.pos < self.tokens.len() && self.current().token_type == TokenType::Colon {
+            self.pos += 1;
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::Id {
+                let func = self.current().lexeme.clone();
                 self.pos += 1;
+                let args = if self.pos < self.tokens.len() && self.current().token_type == TokenType::LParen {
+                    self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith())
+                } else {
+                    Vec::new()
+                };
+                return Some(ASTNode::Call {
+                    module: Some(module),
+                    func,
+                    args,
+                });
+            }
+        }
+        None
+    }
 
-                if self.current_token().token_type == TokenType::LParen {
-                    if let Some(t) = self.consume(TokenType::LParen) {
-                        children.push(ParseTreeNode::Terminal(t));
+    fn parse_seq(&mut self) -> Vec<ASTNode> {
+        let mut items = Vec::new();
+        loop {
+            let save = self.pos;
+            match self.parse_stmt() {
+                Some(node) => items.push(node),
+                None => { 
+                    self.pos = save;
+                    if self.pos < self.tokens.len() && self.current().token_type != TokenType::Eof {
+                        self.skip_errors();
+                        continue;
                     }
-                    if let Some(t) = self.consume(TokenType::RParen) {
-                        children.push(ParseTreeNode::Terminal(t));
-                    }
+                    break;
                 }
-
-                if self.current_token().token_type == TokenType::Arrow {
-                    if let Some(t) = self.consume(TokenType::Arrow) {
-                        children.push(ParseTreeNode::Terminal(t));
-                    }
-                }
-
-                while self.pos < self.tokens.len() - 1 {
-                    let t = self.current_token().clone();
-                    if t.token_type == TokenType::Eof ||
-                        (t.token_type == TokenType::Keyword && (t.lexeme == "end" || t.lexeme == "case")) {
-                        break;
-                    }
-                    if t.token_type == TokenType::Dot {
-                        children.push(ParseTreeNode::Terminal(t.clone()));
-                        self.pos += 1;
-                        break;
-                    }
-                    children.push(ParseTreeNode::Terminal(t.clone()));
+            }
+            if self.pos >= self.tokens.len() { break; }
+            match self.current().token_type {
+                TokenType::Comma | TokenType::Semicolon => {
                     self.pos += 1;
                 }
+                TokenType::Dot => {
+                    self.pos += 1;
+                    break;
+                }
+                TokenType::Eof => break,
+                _ => {
+                    // Grammar: body = body-item *( Comma body-item ) [ error-break *( Comma body-item ) ]
+                    // After error-break (Id Assign Error, no trailing comma) continue parsing body items
+                    let is_error_break = if let Some(ASTNode::Assignment { expr: last_expr, .. }) = items.last() {
+                        matches!(last_expr.as_ref(), ASTNode::Error)
+                    } else {
+                        false
+                    };
+                    if is_error_break {
+                        // no separator after error-break — continue loop without advancing
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        items
+    }
 
-                ParseTreeNode::NonTerminal(NonTerminal::Stmt, children)
+    fn parse_stmt(&mut self) -> Option<ASTNode> {
+        if self.pos >= self.tokens.len() || self.current().token_type == TokenType::Eof {
+            return None;
+        }
+        
+        if self.current().token_type == TokenType::Minus {
+            if let Some(attr) = self.try_parse_attr() {
+                return Some(attr);
+            }
+            return None;
+        }
+        
+        if self.current().token_type == TokenType::Keyword {
+            let kw = self.current().value.clone();
+            if kw == "case" {
+                return Some(self.parse_case_expr());
+            }
+            if kw == "fun" {
+                return Some(self.parse_fun_expr());
+            }
+        }
+        
+        if self.current().token_type == TokenType::Id {
+            let save = self.pos;
+            let id_name = self.current().lexeme.clone();
+            self.pos += 1;
+
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::Assign {
+                self.pos += 1;
+                let expr = self.parse_arith();
+                return Some(ASTNode::Assignment { id: id_name, expr: Box::new(expr) });
+            }
+            
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::LParen {
+                return Some(self.parse_func_def_with_name(id_name));
+            }
+            
+            if let Some(call) = self.parse_qualified_call(id_name.clone()) {
+                return Some(call);
+            }
+            
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::LParen {
+                let args = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith());
+                return Some(ASTNode::Call {
+                    module: None,
+                    func: id_name,
+                    args,
+                });
+            }
+            
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::Arrow
+                && self.current().value == "=>"
+            {
+                self.pos = save;
+                return Some(self.parse_arith());
+            }
+            
+            self.pos = save;
+            return Some(self.parse_arith());
+        }
+        
+        Some(self.parse_arith())
+    }
+
+    fn try_parse_attr(&mut self) -> Option<ASTNode> {
+        let save = self.pos;
+        if self.current().token_type != TokenType::Minus { return None; }
+        self.pos += 1;
+        if self.current().token_type != TokenType::Keyword {
+            self.pos = save; return None;
+        }
+        let kw = self.current().value.clone();
+        self.pos += 1;
+
+        match kw.as_str() {
+            "module" => {
+                let args = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith());
+                self.expect(TokenType::Dot, "Ожидалась . после -module(...)");
+                Some(ASTNode::Attribute { name: "module".into(), args })
+            }
+            "export" => {
+                let args = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith());
+                self.expect(TokenType::Dot, "Ожидалась .");
+                Some(ASTNode::Attribute { name: "export".into(), args })
+            }
+            "import" => {
+                let args = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith());
+                self.expect(TokenType::Dot, "Ожидалась .");
+                
+                if args.len() >= 2 {
+                    if let ASTNode::Const(module) = &args[0] {
+                        let module_name = module.trim_matches('\'').to_string();
+                        let mut functions = Vec::new();
+                        
+                        if let ASTNode::List(funcs) = &args[1] {
+                            for func in funcs {
+                                if let ASTNode::Const(f) = func {
+                                    if let Some((name, arity)) = f.split_once('/') {
+                                        if let Ok(arity_num) = arity.parse::<usize>() {
+                                            functions.push((name.to_string(), arity_num));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        
+                        return Some(ASTNode::Import { module: module_name, functions });
+                    }
+                }
+                Some(ASTNode::Attribute { name: "import".into(), args })
+            }
+            "define" => {
+                self.expect(TokenType::LParen, "Ожидалась ( после -define");
+                let name_tok = self.current().clone();
+                self.pos += 1;
+                self.expect(TokenType::Comma, "Ожидалась ,");
+                let val = self.parse_arith();
+                self.expect(TokenType::RParen, "Ожидалась )");
+                self.expect(TokenType::Dot, "Ожидалась .");
+                Some(ASTNode::Define {
+                    name: name_tok.lexeme,
+                    value: Box::new(val),
+                })
             }
             _ => {
-                let mut children = Vec::new();
-                children.push(ParseTreeNode::Terminal(token.clone()));
-                self.pos += 1;
-                ParseTreeNode::NonTerminal(NonTerminal::Stmt, children)
+                let args = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith());
+                self.expect(TokenType::Dot, "Ожидалась .");
+                Some(ASTNode::Attribute { name: kw, args })
             }
         }
     }
 
-    fn parse_atom(&mut self) -> ParseTreeNode {
-        let token = self.current_token().clone();
-        if matches!(
-            token.token_type,
-            TokenType::Id | TokenType::ConstInt | TokenType::ConstFloat | TokenType::ConstString
-        ) {
+    fn parse_func_def_with_name(&mut self, name: String) -> ASTNode {
+        let args = self.parse_id_list();
+        
+        if self.pos < self.tokens.len()
+            && self.current().token_type == TokenType::Arrow
+            && self.current().value == "->"
+        {
             self.pos += 1;
-            ParseTreeNode::NonTerminal(NonTerminal::Atom, vec![ParseTreeNode::Terminal(token)])
         } else {
-            self.pos += 1;
-            ParseTreeNode::NonTerminal(NonTerminal::Atom, vec![])
+            self.errors.push("Ожидался -> после (...)".into());
         }
+        
+        let body = self.parse_seq();
+        if self.pos < self.tokens.len() && self.current().token_type == TokenType::Dot {
+            self.pos += 1;
+        }
+        ASTNode::FunctionDef { name, args, body }
     }
 
-    fn parse_list(&mut self) -> ParseTreeNode {
-        let mut children = Vec::new();
-        if let Some(t) = self.consume(TokenType::LBracket) {
-            children.push(ParseTreeNode::Terminal(t));
+    fn parse_id_list(&mut self) -> Vec<String> {
+        let mut ids = Vec::new();
+        if !self.expect(TokenType::LParen, "Ожидалась (") {
+            return ids;
         }
-        while self.pos < self.tokens.len() - 1 {
-            let t = self.current_token().clone();
-            if t.token_type == TokenType::RBracket {
-                break;
+        
+        while self.pos < self.tokens.len() && self.current().token_type != TokenType::RParen {
+            if self.current().token_type == TokenType::Id {
+                ids.push(self.current().lexeme.clone());
+                self.pos += 1;
             }
-            children.push(ParseTreeNode::Terminal(t.clone()));
-            self.pos += 1;
-        }
-        if let Some(t) = self.consume(TokenType::RBracket) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        ParseTreeNode::NonTerminal(NonTerminal::List, children)
-    }
-
-    fn parse_map(&mut self) -> ParseTreeNode {
-        let mut children = Vec::new();
-        if let Some(t) = self.consume(TokenType::LBrace) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        while self.pos < self.tokens.len() - 1 {
-            let t = self.current_token().clone();
-            if t.token_type == TokenType::RBrace {
-                break;
-            }
-            children.push(ParseTreeNode::Terminal(t.clone()));
-            self.pos += 1;
-        }
-        if let Some(t) = self.consume(TokenType::RBrace) {
-            children.push(ParseTreeNode::Terminal(t));
-        }
-        ParseTreeNode::NonTerminal(NonTerminal::Map, children)
-    }
-
-    fn parse_program(&mut self) -> ParseTreeNode {
-        let table = Self::build_ll1_table();
-        let mut children = Vec::new();
-
-        // Parse module declaration
-        if self.pos < self.tokens.len() {
-            let t = self.current_token();
-            if t.token_type == TokenType::Keyword && t.lexeme == "module" {
-                children.push(self.parse_module_decl());
-            }
-        }
-
-        // Parse export declaration
-        while self.pos < self.tokens.len() - 1 {
-            let t = self.current_token();
-            if t.token_type == TokenType::Keyword && t.lexeme == "export" {
-                children.push(self.parse_export_decl());
-                break;
-            }
-            self.pos += 1;
-        }
-
-        // Parse define declarations and other statements using LL(1) table
-        while self.pos < self.tokens.len() - 1 {
-            let t = self.current_token();
-            if t.token_type == TokenType::Eof {
-                break;
-            }
-            if t.token_type == TokenType::Keyword && t.lexeme == "define" {
-                children.push(self.parse_stmt());
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::Comma {
+                self.pos += 1;
             } else {
-                // Use LL(1) table for other statements
-                children.push(self.parse_with_table(NonTerminal::Stmt, &table));
+                break;
             }
         }
+        self.expect(TokenType::RParen, "Ожидалась )");
+        ids
+    }
 
-        ParseTreeNode::NonTerminal(NonTerminal::Program, children)
+    fn parse_arith(&mut self) -> ASTNode {
+        let left = self.parse_arith_add();
+        if self.pos < self.tokens.len() {
+            let tt = self.current().token_type;
+            if tt == TokenType::Gt || tt == TokenType::Lt
+                || tt == TokenType::Le || tt == TokenType::Ge
+                || (tt == TokenType::Assign && self.current().value == "=")
+                || (tt == TokenType::Exclamation && self.current().value == "!")
+            {
+                let op = self.current().lexeme.clone();
+                self.pos += 1;
+                let right = self.parse_arith_add();
+                return ASTNode::Condition {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                };
+            }
+        }
+        left
+    }
+
+    fn parse_arith_add(&mut self) -> ASTNode {
+        let mut left = self.parse_arith_mul();
+        loop {
+            if self.pos >= self.tokens.len() { break; }
+            let tt = self.current().token_type;
+            if tt != TokenType::Plus && tt != TokenType::Minus { break; }
+            let op = self.current().lexeme.clone();
+            self.pos += 1;
+            let right = self.parse_arith_mul();
+            left = ASTNode::BinOp { op, left: Box::new(left), right: Box::new(right) };
+        }
+        left
+    }
+
+    fn parse_arith_mul(&mut self) -> ASTNode {
+        let mut left = self.parse_factor();
+        loop {
+            if self.pos >= self.tokens.len() { break; }
+            let tt = self.current().token_type;
+            if tt != TokenType::Mul && tt != TokenType::Div { break; }
+            let op = self.current().lexeme.clone();
+            self.pos += 1;
+            let right = self.parse_factor();
+            left = ASTNode::BinOp { op, left: Box::new(left), right: Box::new(right) };
+        }
+        left
+    }
+
+    fn parse_factor(&mut self) -> ASTNode {
+        if self.pos >= self.tokens.len() {
+            return ASTNode::Const("ERROR".into());
+        }
+        let token = self.current().clone();
+        match token.token_type {
+            TokenType::LParen => {
+                self.pos += 1;
+                let expr = self.parse_arith();
+                self.expect(TokenType::RParen, "Ожидалась )");
+                expr
+            }
+            TokenType::LBracket => {
+                let items = self.parse_comma_separated(TokenType::LBracket, TokenType::RBracket, |p| p.parse_arith());
+                ASTNode::List(items)
+            }
+            TokenType::LBrace => {
+                let items = self.parse_comma_separated(TokenType::LBrace, TokenType::RBrace, |p| p.parse_arith());
+                ASTNode::Tuple(items)
+            }
+            TokenType::Hash => {
+                self.pos += 1;
+                if self.pos >= self.tokens.len() || self.current().token_type != TokenType::LBrace {
+                    self.errors.push("Ожидался { после #".to_string());
+                    return ASTNode::Error;
+                }
+                self.pos += 1;
+                
+                let mut pairs = Vec::new();
+                let mut first = true;
+                loop {
+                    if self.pos >= self.tokens.len() { break; }
+                    if self.current().token_type == TokenType::RBrace {
+                        self.pos += 1; break;
+                    }
+                    if !first && self.current().token_type == TokenType::Comma {
+                        self.pos += 1;
+                    }
+                    first = false;
+                    if self.pos >= self.tokens.len() { break; }
+                    if self.current().token_type == TokenType::RBrace {
+                        self.pos += 1; break;
+                    }
+                    let key = self.parse_arith();
+                    if self.pos < self.tokens.len()
+                        && self.current().token_type == TokenType::Arrow
+                        && self.current().value == "=>"
+                    {
+                        self.pos += 1;
+                    } else {
+                        self.errors.push("Ожидался => в map".to_string());
+                    }
+                    let val = self.parse_arith();
+                    pairs.push((key, val));
+                }
+                ASTNode::Map(pairs)
+            }
+            TokenType::Question => {
+                self.pos += 1;
+                let name = if self.current().token_type == TokenType::Id {
+                    let n = self.current().lexeme.clone();
+                    self.pos += 1; n
+                } else {
+                    "?".into()
+                };
+                ASTNode::MacroVar(name)
+            }
+            TokenType::ConstInt | TokenType::ConstFloat => {
+                self.pos += 1;
+                ASTNode::Const(token.lexeme)
+            }
+            TokenType::ConstString => {
+                self.pos += 1;
+                if token.value.starts_with("<ATOM") {
+                    ASTNode::Const(token.lexeme)
+                } else {
+                    ASTNode::StringLit(token.lexeme.trim_matches('"').to_string())
+                }
+            }
+            TokenType::Id => {
+                self.pos += 1;
+                let id_name = token.lexeme.clone();
+
+                if let Some(call) = self.parse_qualified_call(id_name.clone()) {
+                    return call;
+                }
+
+                if self.pos < self.tokens.len() && self.current().token_type == TokenType::LParen {
+                    let args = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_arith());
+                    return ASTNode::Call { module: None, func: id_name, args };
+                }
+                ASTNode::Id(id_name)
+            }
+            TokenType::Keyword => {
+                let kw = token.value.clone();
+                self.pos += 1;
+                if kw == "fun" {
+                    let args = self.parse_id_list();
+                    if self.pos < self.tokens.len()
+                        && self.current().token_type == TokenType::Arrow
+                        && self.current().value == "->"
+                    {
+                        self.pos += 1;
+                    }
+                    let body = self.parse_expr_seq_until_end();
+                    if self.pos < self.tokens.len() && self.current().value == "end" {
+                        self.pos += 1;
+                    }
+                    ASTNode::Fun { args, body: Box::new(body) }
+                } else if kw == "true" || kw == "false" {
+                    ASTNode::Const(kw.to_uppercase())
+                } else {
+                    self.errors.push(format!(
+                        "Неожиданное ключевое слово '{}' в [{}:{}]",
+                        kw, token.line, token.col
+                    ));
+                    ASTNode::Error
+                }
+            }
+            TokenType::Error => {
+                let err_line = token.line;
+                self.pos += 1;
+                // Grammar: assignment = Id Assign ( expr / Error [ Id ] )
+                // Consume optional Id on the same line (e.g. `#invalid` → Error + Id("invalid"))
+                if self.pos < self.tokens.len()
+                    && self.current().token_type == TokenType::Id
+                    && self.current().line == err_line
+                {
+                    self.pos += 1;
+                }
+                ASTNode::Error
+            }
+            _ => {
+                self.pos += 1;
+                self.errors.push(format!(
+                    "Неожиданный токен {:?} ({}) в [{}:{}]",
+                    token.token_type, token.lexeme, token.line, token.col
+                ));
+                ASTNode::Error
+            }
+        }
+    }
+
+    fn parse_case_expr(&mut self) -> ASTNode {
+        if self.current().value == "case" { 
+            self.pos += 1; 
+        }
+        let expr = self.parse_arith();
+        if self.pos < self.tokens.len() && self.current().value == "of" {
+            self.pos += 1;
+        }
+        let mut clauses = Vec::new();
+        loop {
+            if self.pos >= self.tokens.len() { break; }
+            if self.current().token_type == TokenType::Keyword && self.current().value == "end" {
+                self.pos += 1; break;
+            }
+            let pat = self.parse_pattern_node();
+            if self.pos < self.tokens.len()
+                && self.current().token_type == TokenType::Arrow
+                && self.current().value == "->"
+            {
+                self.pos += 1;
+            }
+            let body = self.parse_arith();
+            clauses.push((pat, Box::new(body)));
+            if self.pos < self.tokens.len() && self.current().token_type == TokenType::Semicolon {
+                self.pos += 1;
+            }
+        }
+        ASTNode::Case { expr: Box::new(expr), clauses }
+    }
+
+    fn parse_fun_expr(&mut self) -> ASTNode {
+        if self.current().value == "fun" { 
+            self.pos += 1; 
+        }
+        let args = self.parse_id_list();
+        if self.pos < self.tokens.len()
+            && self.current().token_type == TokenType::Arrow
+            && self.current().value == "->"
+        {
+            self.pos += 1;
+        }
+        let body = self.parse_expr_seq_until_end();
+        if self.pos < self.tokens.len() && self.current().value == "end" {
+            self.pos += 1;
+        }
+        ASTNode::Fun { args, body: Box::new(body) }
+    }
+
+    fn parse_expr_seq_until_end(&mut self) -> ASTNode {
+        let mut items = vec![self.parse_arith()];
+        loop {
+            if self.pos >= self.tokens.len() { break; }
+            if self.current().token_type == TokenType::Comma {
+                self.pos += 1;
+                if self.pos < self.tokens.len() && self.current().value == "end" { break; }
+                items.push(self.parse_arith());
+            } else {
+                break;
+            }
+        }
+        if items.len() == 1 {
+            items.into_iter().next().unwrap()
+        } else {
+            ASTNode::Seq(items)
+        }
+    }
+
+    fn parse_pattern_node(&mut self) -> ASTNode {
+        let token = self.current().clone();
+        match token.token_type {
+            TokenType::Id => {
+                self.pos += 1;
+                ASTNode::Id(token.lexeme)
+            }
+            TokenType::ConstInt | TokenType::ConstFloat => {
+                self.pos += 1;
+                ASTNode::Const(token.lexeme)
+            }
+            TokenType::Keyword if token.value == "true" || token.value == "false" => {
+                self.pos += 1;
+                ASTNode::Const(token.value.to_uppercase())
+            }
+            TokenType::LParen => {
+                let items = self.parse_comma_separated(TokenType::LParen, TokenType::RParen, |p| p.parse_pattern_node());
+                ASTNode::Tuple(items)
+            }
+            TokenType::LBracket => {
+                let items = self.parse_comma_separated(TokenType::LBracket, TokenType::RBracket, |p| p.parse_pattern_node());
+                ASTNode::List(items)
+            }
+            _ => {
+                self.pos += 1;
+                ASTNode::Id(format!("{:?}", token.token_type))
+            }
+        }
+    }
+
+    fn parse_all(&mut self) -> Vec<ASTNode> {
+        let mut nodes = Vec::new();
+        while self.pos < self.tokens.len() && self.current().token_type != TokenType::Eof {
+            match self.parse_stmt() {
+                Some(node) => nodes.push(node),
+                None => {
+                    self.errors.push(format!(
+                        "Не удалось разобрать токен {:?} ({}) в [{}:{}]",
+                        self.current().token_type, self.current().lexeme,
+                        self.current().line, self.current().col
+                    ));
+                    self.skip_errors();
+                }
+            }
+        }
+        nodes
+    }
+
+    fn parse(&mut self) -> Option<ASTNode> {
+        if self.tokens.len() < 2 { return None; }
+        let nodes = self.parse_all();
+        if nodes.is_empty() { return None; }
+        Some(if nodes.len() == 1 {
+            nodes.into_iter().next().unwrap()
+        } else {
+            ASTNode::Seq(nodes)
+        })
+    }
+
+    fn print_parse_errors(&self) {
+        if self.errors.is_empty() {
+            println!("\nСИНТАКСИЧЕСКИХ ОШИБОК НЕ ОБНАРУЖЕНО");
+        } else {
+            println!("\nОБНАРУЖЕНЫ СИНТАКСИЧЕСКИЕ ОШИБКИ ({}):", self.errors.len());
+            // println!("{}", "=".repeat(60));
+            for error in &self.errors {
+                println!("{}", error);
+            }
+            // println!("{}", "=".repeat(60));
+        }
     }
 }
 
-fn print_parse_tree(node: &ParseTreeNode, indent: usize) {
-    let prefix = "  ".repeat(indent);
-    match node {
-        ParseTreeNode::Terminal(token) => {
-            println!(
-                "{}├─ {:?} ({}) [{}:{}]",
-                prefix, token.token_type, token.lexeme, token.line, token.col
-            );
-        }
-        ParseTreeNode::NonTerminal(nt, children) => {
-            println!("{}├─ {:?}", prefix, nt);
-            for child in children {
-                print_parse_tree(child, indent + 1);
+// ==================== ТЕСТЫ ====================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_lexer_basic_tokens() {
+        let mut lexer = Lexer::new("module test.\n".to_string());
+        let _tokens = lexer.tokenize();
+        assert_eq!(_tokens.len(), 4);
+        assert_eq!(_tokens[0].token_type, TokenType::Keyword);
+        assert_eq!(_tokens[0].lexeme, "module");
+        assert_eq!(_tokens[1].token_type, TokenType::Id);
+        assert_eq!(_tokens[1].lexeme, "test");
+        assert_eq!(_tokens[2].token_type, TokenType::Dot);
+    }
+
+    #[test]
+    fn test_lexer_string_literal() {
+        let mut lexer = Lexer::new("\"Hello, World!\"".to_string());
+        let tokens = lexer.tokenize();
+        assert_eq!(tokens[0].token_type, TokenType::ConstString);
+    }
+
+    #[test]
+    fn test_lexer_numbers() {
+        let mut lexer = Lexer::new("123 45.67 0xFF".to_string());
+        let tokens = lexer.tokenize();
+        assert_eq!(tokens[0].token_type, TokenType::ConstInt);
+        assert_eq!(tokens[1].token_type, TokenType::ConstFloat);
+        assert_eq!(tokens[2].token_type, TokenType::ConstInt);
+    }
+
+    #[test]
+    fn test_lexer_operators() {
+        let mut lexer = Lexer::new("= + - * / -> =>".to_string());
+        let tokens = lexer.tokenize();
+        assert_eq!(tokens[0].token_type, TokenType::Assign);
+        assert_eq!(tokens[1].token_type, TokenType::Plus);
+        assert_eq!(tokens[2].token_type, TokenType::Minus);
+        assert_eq!(tokens[3].token_type, TokenType::Mul);
+        assert_eq!(tokens[4].token_type, TokenType::Div);
+        assert_eq!(tokens[5].token_type, TokenType::Arrow);
+        assert_eq!(tokens[5].value, "->");
+        assert_eq!(tokens[6].token_type, TokenType::Arrow);
+        assert_eq!(tokens[6].value, "=>");
+    }
+
+    #[test]
+    fn test_parser_arithmetic() {
+        let mut lexer = Lexer::new("X = 1 + 2 * 3".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "X");
+                match &**expr {
+                    ASTNode::BinOp { op, left: _, right: _ } => {
+                        assert_eq!(op, "+");
+                    }
+                    _ => panic!("Expected BinOp"),
+                }
             }
+            _ => panic!("Expected Assignment"),
         }
     }
+
+    #[test]
+    fn test_parser_list() {
+        let mut lexer = Lexer::new("List = [1, 2, 3]".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "List");
+                match &**expr {
+                    ASTNode::List(items) => {
+                        assert_eq!(items.len(), 3);
+                    }
+                    _ => panic!("Expected List"),
+                }
+            }
+            _ => panic!("Expected Assignment"),
+        }
+    }
+
+    #[test]
+    fn test_parser_map() {
+        let mut lexer = Lexer::new("Map = #{name => \"Alice\", age => 30}".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "Map");
+                match &**expr {
+                    ASTNode::Map(pairs) => {
+                        assert_eq!(pairs.len(), 2);
+                    }
+                    _ => panic!("Expected Map"),
+                }
+            }
+            _ => panic!("Expected Assignment"),
+        }
+    }
+
+    #[test]
+    fn test_parser_function_call() {
+        let mut lexer = Lexer::new("io:format(\"Hello\")".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Call { module, func, args } => {
+                assert_eq!(module.as_ref().unwrap(), "io");
+                assert_eq!(func, "format");
+                assert_eq!(args.len(), 1);
+            }
+            _ => panic!("Expected Call"),
+        }
+    }
+
+    /// #invalid вне контекста map → парсер даёт ASTNode::Error (лексер # считает Hash-токеном)
+    #[test]
+    fn test_parser_bare_hash_is_error() {
+        let mut lexer = Lexer::new("#invalid".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        assert!(matches!(nodes[0], ASTNode::Error), "ожидался ASTNode::Error для #invalid");
+        assert!(!parser.errors.is_empty(), "парсер должен зафиксировать ошибку");
+    }
+
+    #[test]
+    fn test_parser_case() {
+        let mut lexer = Lexer::new("case X of 1 -> ok; 2 -> error end".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Case { expr: _, clauses } => {
+                assert_eq!(clauses.len(), 2);
+            }
+            _ => panic!("Expected Case"),
+        }
+    }
+
+    #[test]
+    fn test_parser_function_definition() {
+        let mut lexer = Lexer::new("add(X, Y) -> X + Y.".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::FunctionDef { name, args, body } => {
+                assert_eq!(name, "add");
+                assert_eq!(args.len(), 2);
+                assert_eq!(body.len(), 1);
+            }
+            _ => panic!("Expected FunctionDef"),
+        }
+    }
+
+    // ── 10 новых тестов парсера ──────────────────────────────────────────────
+
+    /// X = [] → Assignment { expr: List([]) }
+    #[test]
+    fn test_parser_empty_list() {
+        let mut lexer = Lexer::new("X = []".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty(), "должен разобрать хотя бы один узел");
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "X");
+                match expr.as_ref() {
+                    ASTNode::List(items) => assert_eq!(items.len(), 0),
+                    _ => panic!("ожидался List"),
+                }
+            }
+            _ => panic!("ожидался Assignment"),
+        }
+    }
+
+    /// T = {1, 2, 3} → Assignment { expr: Tuple(3 элемента) }
+    #[test]
+    fn test_parser_tuple() {
+        let mut lexer = Lexer::new("T = {1, 2, 3}".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "T");
+                match expr.as_ref() {
+                    ASTNode::Tuple(items) => assert_eq!(items.len(), 3),
+                    _ => panic!("ожидался Tuple"),
+                }
+            }
+            _ => panic!("ожидался Assignment"),
+        }
+    }
+
+    /// -module(foo). → Attribute { name: "module" }
+    #[test]
+    fn test_parser_module_attribute() {
+        let mut lexer = Lexer::new("-module(foo).".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Attribute { name, args } => {
+                assert_eq!(name, "module");
+                assert_eq!(args.len(), 1);
+            }
+            _ => panic!("ожидался Attribute"),
+        }
+    }
+
+    /// -define(PI, 3.14). → Define { name: "PI", value: Const("3.14") }
+    #[test]
+    fn test_parser_define() {
+        let mut lexer = Lexer::new("-define(PI, 3.14).".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Define { name, value } => {
+                assert_eq!(name, "PI");
+                match value.as_ref() {
+                    ASTNode::Const(v) => assert_eq!(v, "3.14"),
+                    _ => panic!("ожидался Const"),
+                }
+            }
+            _ => panic!("ожидался Define"),
+        }
+    }
+
+    /// X = (1 + 2) * 3 → умножение является корневым оператором (приоритет)
+    #[test]
+    fn test_parser_nested_arith_precedence() {
+        let mut lexer = Lexer::new("X = (1 + 2) * 3".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "X");
+                match expr.as_ref() {
+                    ASTNode::BinOp { op, .. } => assert_eq!(op, "*"),
+                    _ => panic!("ожидался BinOp *"),
+                }
+            }
+            _ => panic!("ожидался Assignment"),
+        }
+    }
+
+    /// X = ?PI → Assignment { expr: MacroVar("PI") }
+    #[test]
+    fn test_parser_macro_var() {
+        let mut lexer = Lexer::new("X = ?PI".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "X");
+                match expr.as_ref() {
+                    ASTNode::MacroVar(name) => assert_eq!(name, "PI"),
+                    _ => panic!("ожидался MacroVar"),
+                }
+            }
+            _ => panic!("ожидался Assignment"),
+        }
+    }
+
+    /// R = A > B → Assignment { expr: Condition { op: ">" } }
+    #[test]
+    fn test_parser_comparison_expr() {
+        let mut lexer = Lexer::new("R = A > B".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "R");
+                match expr.as_ref() {
+                    ASTNode::Condition { op, .. } => assert_eq!(op, ">"),
+                    _ => panic!("ожидался Condition"),
+                }
+            }
+            _ => panic!("ожидался Assignment"),
+        }
+    }
+
+    /// F = fun(X) -> X + 1 end → Assignment { expr: Fun { args: ["X"] } }
+    #[test]
+    fn test_parser_fun_expr() {
+        let mut lexer = Lexer::new("F = fun(X) -> X + 1 end".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Assignment { id, expr } => {
+                assert_eq!(id, "F");
+                match expr.as_ref() {
+                    ASTNode::Fun { args, .. } => assert_eq!(args, &vec!["X".to_string()]),
+                    _ => panic!("ожидался Fun"),
+                }
+            }
+            _ => panic!("ожидался Assignment"),
+        }
+    }
+
+    /// -export([main/0]). → Attribute { name: "export", args: [List([_])] }
+    #[test]
+    fn test_parser_export_attribute() {
+        let mut lexer = Lexer::new("-export([main/0]).".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert!(!nodes.is_empty());
+        match &nodes[0] {
+            ASTNode::Attribute { name, args } => {
+                assert_eq!(name, "export");
+                assert!(!args.is_empty());
+                match &args[0] {
+                    ASTNode::List(items) => assert_eq!(items.len(), 1),
+                    _ => panic!("ожидался List внутри export"),
+                }
+            }
+            _ => panic!("ожидался Attribute"),
+        }
+    }
+
+    /// foo() -> 1. bar() -> 2. → 2 узла FunctionDef
+    #[test]
+    fn test_parser_multiple_function_defs() {
+        let mut lexer = Lexer::new("foo() -> 1. bar() -> 2.".to_string());
+        let tokens = lexer.tokenize();
+        let mut parser = Parser::new(tokens);
+        let nodes = parser.parse_all();
+        assert_eq!(nodes.len(), 2, "должно быть ровно 2 определения функции");
+        match &nodes[0] {
+            ASTNode::FunctionDef { name, .. } => assert_eq!(name, "foo"),
+            _ => panic!("ожидался FunctionDef foo"),
+        }
+        match &nodes[1] {
+            ASTNode::FunctionDef { name, .. } => assert_eq!(name, "bar"),
+            _ => panic!("ожидался FunctionDef bar"),
+        }
+    }
+
+    // ── binary-expr tests (from src/tests/binary_expr_tests.rs) ───────────────
+    include!("tests/binary_expr_tests.rs");
 }
+
+// ==================== ОСНОВНАЯ ПРОГРАММА ====================
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -1249,42 +2195,60 @@ fn main() {
 
         match fs::read_to_string(filename) {
             Ok(content) => {
-                let mut lexer = Lexer::new(content);
-                let tokens = lexer.tokenize();
-
-                println!("\n=== ЛЕКСИЧЕСКИЙ АНАЛИЗ ===");
-                lexer.print_keywords();
-                lexer.print_constants();
-                lexer.print_delimiters();
-                lexer.print_operators();
-                lexer.print_errors();
-
-                println!("\n=== СИНТАКСИ ЧЕСКИЙ АНАЛИЗ (LL(1) табличный метод) ===");
-                let mut parser = Parser::new(tokens);
-                let parse_tree = parser.parse_program();
-
-                println!("\nДЕРЕВО РАЗБОРА:");
-                println!("{}", "=".repeat(60));
-                print_parse_tree(&parse_tree, 0);
-                println!("{}", "=".repeat(60));
-
-                if !parser.errors.is_empty() {
-                    println!("\nСИНТАКСИЧЕСКИЕ ОШИБКИ ({}):", parser.errors.len());
-                    println!("{}", "=".repeat(60));
-                    for error in &parser.errors {
-                        println!("{}", error);
-                    }
-                    println!("{}", "=".repeat(60));
-                } else {
-                    println!("\nСИНТАКСИЧЕСКИХ ОШИБОК НЕ ОБНАРУЖЕНО");
-                }
+                process_code(&content);
             }
             Err(e) => {
                 eprintln!("Ошибка чтения файла: {}", e);
             }
         }
     } else {
-        println!("СИНТАКСИ ЧЕСКИЙ АНАЛИЗАТОР (LR3)");
-        println!("Использование: lr3_parser <filename>");
+        println!("ЛЕКСИЧЕСКИЙ И СИНТАКСИЧЕСКИЙ АНАЛИЗ ERLANG (LL(1))");
+        // println!("{}", "=".repeat(60));
+
+        let test_cases = vec![
+            ("COST = (PRICE + TAX) * 0.98", "Пример 1: Вычисление стоимости с налогом"),
+            ("RESULT = ((A + B) * C - D) / E", "Пример 2: Сложное арифметическое выражение"),
+            ("VALUE = 1 + 2 * 3 - 4 / 5", "Пример 3: Многоуровневое выражение"),
+            ("DATA = (X + Y * Z) * (A + B * C)", "Пример 4: Вложенные скобки"),
+        ];
+
+        for (code, description) in test_cases {
+            // println!("\n{}", "=".repeat(60));
+            println!("ТЕСТ: {}", description);
+            println!("Код: {}", code);
+            // println!("{}", "-".repeat(50));
+            process_code(code);
+        }
     }
+}
+
+fn process_code(code: &str) {
+    let mut lexer = Lexer::new(code.to_string());
+    let tokens = lexer.tokenize();
+
+    print_tokens(&tokens);
+    lexer.print_keywords();
+    lexer.print_constants();
+    lexer.print_delimiters();
+    lexer.print_operators();
+    lexer.print_errors();
+
+    // println!("\n{}", "=".repeat(60));
+    println!("СИНТАКСИЧЕСКИЙ АНАЛИЗ (LL(1) метод)");
+    // println!("{}", "=".repeat(60));
+
+    let mut parser = Parser::new(tokens);
+    let nodes = parser.parse_all();
+
+    if nodes.is_empty() {
+        println!("\nНе удалось разобрать ни одного выражения.");
+        parser.print_parse_errors();
+        return;
+    }
+
+    for (i, node) in nodes.iter().enumerate() {
+        println!("\nВыражение {} из {}:", i + 1, nodes.len());
+        node.print_tree();
+    }
+    parser.print_parse_errors();
 }

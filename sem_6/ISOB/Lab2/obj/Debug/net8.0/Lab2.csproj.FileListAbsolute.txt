@@ -1,0 +1,15 @@
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\bin\Debug\net8.0\Lab2.exe
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\bin\Debug\net8.0\Lab2.deps.json
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\bin\Debug\net8.0\Lab2.runtimeconfig.json
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\bin\Debug\net8.0\Lab2.dll
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\bin\Debug\net8.0\Lab2.pdb
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.AssemblyInfoInputs.cache
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.AssemblyInfo.cs
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.csproj.CoreCompileInputs.cache
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.sourcelink.json
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.dll
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\refint\Lab2.dll
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.pdb
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\Lab2.genruntimeconfig.cache
+C:\Users\tlitv\source\university_labs\sem_6\ISOB\Lab2\obj\Debug\net8.0\ref\Lab2.dll
