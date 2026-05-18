@@ -1,0 +1,467 @@
+Grammar
+
+    0 $accept: input $end
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field ',' x_field ',' i_field '}'
+
+    2 size_field: TOKEN_SIZE ':' NUMBER
+
+    3 $@1: ε
+
+    4 A_field: TOKEN_A ':' $@1 matrix
+
+    5 $@2: ε
+
+    6 A_inv_field: TOKEN_A_INV ':' $@2 matrix
+
+    7 $@3: ε
+
+    8 x_field: TOKEN_X ':' $@3 vector
+
+    9 i_field: TOKEN_I ':' NUMBER
+
+   10 matrix: '[' row_list ']'
+
+   11 row_list: row
+   12         | row_list ',' row
+
+   13 row: '[' number_list ']'
+
+   14 number_list: NUMBER
+   15            | number_list ',' NUMBER
+
+   16 vector: '[' number_list ']'
+
+
+Terminals, with rules where they appear
+
+    $end (0) 0
+    ',' (44) 1 12 15
+    ':' (58) 2 4 6 8 9
+    '[' (91) 10 13 16
+    ']' (93) 10 13 16
+    '{' (123) 1
+    '}' (125) 1
+    error (256)
+    TOKEN_SIZE (258) 2
+    TOKEN_A (259) 4
+    TOKEN_A_INV (260) 6
+    TOKEN_X (261) 8
+    TOKEN_I (262) 9
+    NUMBER <num> (263) 2 9 14 15
+
+
+Nonterminals, with rules where they appear
+
+    $accept (15)
+        on left: 0
+    input (16)
+        on left: 1
+        on right: 0
+    size_field (17)
+        on left: 2
+        on right: 1
+    A_field (18)
+        on left: 4
+        on right: 1
+    $@1 (19)
+        on left: 3
+        on right: 4
+    A_inv_field (20)
+        on left: 6
+        on right: 1
+    $@2 (21)
+        on left: 5
+        on right: 6
+    x_field (22)
+        on left: 8
+        on right: 1
+    $@3 (23)
+        on left: 7
+        on right: 8
+    i_field (24)
+        on left: 9
+        on right: 1
+    matrix (25)
+        on left: 10
+        on right: 4 6
+    row_list (26)
+        on left: 11 12
+        on right: 10 12
+    row (27)
+        on left: 13
+        on right: 11 12
+    number_list (28)
+        on left: 14 15
+        on right: 13 15 16
+    vector (29)
+        on left: 16
+        on right: 8
+
+
+State 0
+
+    0 $accept: • input $end
+
+    '{'  shift, and go to state 1
+
+    input  go to state 2
+
+
+State 1
+
+    1 input: '{' • size_field ',' A_field ',' A_inv_field ',' x_field ',' i_field '}'
+
+    TOKEN_SIZE  shift, and go to state 3
+
+    size_field  go to state 4
+
+
+State 2
+
+    0 $accept: input • $end
+
+    $end  shift, and go to state 5
+
+
+State 3
+
+    2 size_field: TOKEN_SIZE • ':' NUMBER
+
+    ':'  shift, and go to state 6
+
+
+State 4
+
+    1 input: '{' size_field • ',' A_field ',' A_inv_field ',' x_field ',' i_field '}'
+
+    ','  shift, and go to state 7
+
+
+State 5
+
+    0 $accept: input $end •
+
+    $default  accept
+
+
+State 6
+
+    2 size_field: TOKEN_SIZE ':' • NUMBER
+
+    NUMBER  shift, and go to state 8
+
+
+State 7
+
+    1 input: '{' size_field ',' • A_field ',' A_inv_field ',' x_field ',' i_field '}'
+
+    TOKEN_A  shift, and go to state 9
+
+    A_field  go to state 10
+
+
+State 8
+
+    2 size_field: TOKEN_SIZE ':' NUMBER •
+
+    $default  reduce using rule 2 (size_field)
+
+
+State 9
+
+    4 A_field: TOKEN_A • ':' $@1 matrix
+
+    ':'  shift, and go to state 11
+
+
+State 10
+
+    1 input: '{' size_field ',' A_field • ',' A_inv_field ',' x_field ',' i_field '}'
+
+    ','  shift, and go to state 12
+
+
+State 11
+
+    4 A_field: TOKEN_A ':' • $@1 matrix
+
+    $default  reduce using rule 3 ($@1)
+
+    $@1  go to state 13
+
+
+State 12
+
+    1 input: '{' size_field ',' A_field ',' • A_inv_field ',' x_field ',' i_field '}'
+
+    TOKEN_A_INV  shift, and go to state 14
+
+    A_inv_field  go to state 15
+
+
+State 13
+
+    4 A_field: TOKEN_A ':' $@1 • matrix
+
+    '['  shift, and go to state 16
+
+    matrix  go to state 17
+
+
+State 14
+
+    6 A_inv_field: TOKEN_A_INV • ':' $@2 matrix
+
+    ':'  shift, and go to state 18
+
+
+State 15
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field • ',' x_field ',' i_field '}'
+
+    ','  shift, and go to state 19
+
+
+State 16
+
+   10 matrix: '[' • row_list ']'
+
+    '['  shift, and go to state 20
+
+    row_list  go to state 21
+    row       go to state 22
+
+
+State 17
+
+    4 A_field: TOKEN_A ':' $@1 matrix •
+
+    $default  reduce using rule 4 (A_field)
+
+
+State 18
+
+    6 A_inv_field: TOKEN_A_INV ':' • $@2 matrix
+
+    $default  reduce using rule 5 ($@2)
+
+    $@2  go to state 23
+
+
+State 19
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field ',' • x_field ',' i_field '}'
+
+    TOKEN_X  shift, and go to state 24
+
+    x_field  go to state 25
+
+
+State 20
+
+   13 row: '[' • number_list ']'
+
+    NUMBER  shift, and go to state 26
+
+    number_list  go to state 27
+
+
+State 21
+
+   10 matrix: '[' row_list • ']'
+   12 row_list: row_list • ',' row
+
+    ','  shift, and go to state 28
+    ']'  shift, and go to state 29
+
+
+State 22
+
+   11 row_list: row •
+
+    $default  reduce using rule 11 (row_list)
+
+
+State 23
+
+    6 A_inv_field: TOKEN_A_INV ':' $@2 • matrix
+
+    '['  shift, and go to state 16
+
+    matrix  go to state 30
+
+
+State 24
+
+    8 x_field: TOKEN_X • ':' $@3 vector
+
+    ':'  shift, and go to state 31
+
+
+State 25
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field ',' x_field • ',' i_field '}'
+
+    ','  shift, and go to state 32
+
+
+State 26
+
+   14 number_list: NUMBER •
+
+    $default  reduce using rule 14 (number_list)
+
+
+State 27
+
+   13 row: '[' number_list • ']'
+   15 number_list: number_list • ',' NUMBER
+
+    ','  shift, and go to state 33
+    ']'  shift, and go to state 34
+
+
+State 28
+
+   12 row_list: row_list ',' • row
+
+    '['  shift, and go to state 20
+
+    row  go to state 35
+
+
+State 29
+
+   10 matrix: '[' row_list ']' •
+
+    $default  reduce using rule 10 (matrix)
+
+
+State 30
+
+    6 A_inv_field: TOKEN_A_INV ':' $@2 matrix •
+
+    $default  reduce using rule 6 (A_inv_field)
+
+
+State 31
+
+    8 x_field: TOKEN_X ':' • $@3 vector
+
+    $default  reduce using rule 7 ($@3)
+
+    $@3  go to state 36
+
+
+State 32
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field ',' x_field ',' • i_field '}'
+
+    TOKEN_I  shift, and go to state 37
+
+    i_field  go to state 38
+
+
+State 33
+
+   15 number_list: number_list ',' • NUMBER
+
+    NUMBER  shift, and go to state 39
+
+
+State 34
+
+   13 row: '[' number_list ']' •
+
+    $default  reduce using rule 13 (row)
+
+
+State 35
+
+   12 row_list: row_list ',' row •
+
+    $default  reduce using rule 12 (row_list)
+
+
+State 36
+
+    8 x_field: TOKEN_X ':' $@3 • vector
+
+    '['  shift, and go to state 40
+
+    vector  go to state 41
+
+
+State 37
+
+    9 i_field: TOKEN_I • ':' NUMBER
+
+    ':'  shift, and go to state 42
+
+
+State 38
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field ',' x_field ',' i_field • '}'
+
+    '}'  shift, and go to state 43
+
+
+State 39
+
+   15 number_list: number_list ',' NUMBER •
+
+    $default  reduce using rule 15 (number_list)
+
+
+State 40
+
+   16 vector: '[' • number_list ']'
+
+    NUMBER  shift, and go to state 26
+
+    number_list  go to state 44
+
+
+State 41
+
+    8 x_field: TOKEN_X ':' $@3 vector •
+
+    $default  reduce using rule 8 (x_field)
+
+
+State 42
+
+    9 i_field: TOKEN_I ':' • NUMBER
+
+    NUMBER  shift, and go to state 45
+
+
+State 43
+
+    1 input: '{' size_field ',' A_field ',' A_inv_field ',' x_field ',' i_field '}' •
+
+    $default  reduce using rule 1 (input)
+
+
+State 44
+
+   15 number_list: number_list • ',' NUMBER
+   16 vector: '[' number_list • ']'
+
+    ','  shift, and go to state 33
+    ']'  shift, and go to state 46
+
+
+State 45
+
+    9 i_field: TOKEN_I ':' NUMBER •
+
+    $default  reduce using rule 9 (i_field)
+
+
+State 46
+
+   16 vector: '[' number_list ']' •
+
+    $default  reduce using rule 16 (vector)
