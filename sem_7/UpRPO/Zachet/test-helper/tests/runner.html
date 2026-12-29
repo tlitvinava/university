@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Test Helper — extractor tests</title>
+  <style>
+    body { font: 14px/1.45 Consolas, monospace; margin: 16px; background: #fff; color: #111; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    .pass { color: #0a7a32; }
+    .fail { color: #b00020; font-weight: bold; }
+    .fixture { margin: 8px 0; padding: 8px; border: 1px dashed #bbb; }
+    .case { margin: 3px 0; white-space: pre-wrap; }
+    #summary { font-size: 16px; font-weight: bold; margin: 14px 0; }
+  </style>
+</head>
+<body>
+  <h1>Test Helper — extractor tests</h1>
+  <div id="summary">RUNNING</div>
+  <div id="results"></div>
+  <div id="sandbox" style="position:absolute;left:-10000px;top:0;width:900px"></div>
+
+  <script src="../extension/extractor.js"></script>
+  <script src="fixtures.js"></script>
+  <script>
+  (function () {
+    "use strict";
+    const results = document.getElementById("results");
+    let pass = 0;
+    let fail = 0;
+    const failures = [];
+
+    function add(ok, name, detail) {
+      if (ok) {
+        pass++;
+      } else {
+        fail++;
+        failures.push(name + ": " + detail);
+      }
+      const div = document.createElement("div");
+      div.className = "case " + (ok ? "pass" : "fail");
+      div.textContent = (ok ? "PASS " : "FAIL ") + name + (ok ? "" : " :: " + detail);
+      results.appendChild(div);
+    }
+
+    function sameArray(a, b) {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+
+    function show(x) {
+      try { return JSON.stringify(x); } catch (e) { return String(x); }
+    }
+
+    function runOne(f) {
+      const sandbox = document.getElementById("sandbox");
+      const host = document.createElement("div");
+      host.className = "fixture";
+      host.innerHTML = f.html || "";
+      sandbox.appendChild(host);
+      try {
+        if (typeof f.setup === "function") f.setup(host);
+        let target = null;
+        if (typeof f.click === "function") target = f.click(host);
+        else target = host.querySelector(f.click);
+        if (!target) return add(false, f.name, "клик-таргет не найден");
+        const got = window.__THExtractor.extract(target);
+        if (!got) return add(false, f.name, "extract() вернул null");
+
+        const e = f.expect || {};
+        const errs = [];
+        if (e.raw && !(got.meta && got.meta.method === "raw")) errs.push("ожидался raw, method=" + (got.meta && got.meta.method));
+        if (e.method && (!got.meta || got.meta.method !== e.method)) errs.push("method=" + (got.meta && got.meta.method));
+        if (e.question !== undefined && got.question !== e.question) errs.push("question=" + show(got.question) + " ожидалось " + show(e.question));
+        if (e.questionIncludes !== undefined && !String(got.question).includes(e.questionIncludes)) errs.push("question не содержит " + show(e.questionIncludes) + ", got " + show(got.question));
+        if (e.options !== undefined && !sameArray(got.options, e.options)) errs.push("options=" + show(got.options) + " ожидалось " + show(e.options));
+        if (e.inOption !== undefined && (!got.meta || got.meta.inOption !== e.inOption)) errs.push("inOption=" + (got.meta && got.meta.inOption));
+        if (e.questionLength !== undefined && got.question.length !== e.questionLength) errs.push("question.length=" + got.question.length);
+        if (e.optionCount !== undefined && got.options.length !== e.optionCount) errs.push("optionCount=" + got.options.length);
+        if (e.optionMaxLength !== undefined) {
+          const mx = Math.max.apply(null, got.options.map((x) => x.length));
+          if (mx > e.optionMaxLength) errs.push("optionMaxLength=" + mx);
+        }
+        add(errs.length === 0, f.name, errs.join("; "));
+      } catch (err) {
+        add(false, f.name, "exception: " + (err && err.stack ? err.stack : err));
+      } finally {
+        host.remove();
+      }
+    }
+
+    window.addEventListener("error", (e) => {
+      fail++;
+      failures.push("window error: " + e.message);
+    });
+
+    const fixtures = window.__FIXTURES || [];
+    for (const f of fixtures) runOne(f);
+
+    const summary = document.getElementById("summary");
+    summary.textContent = "SUMMARY PASS=" + pass + " FAIL=" + fail + (fail ? " :: " + failures.join(" || ") : "");
+    summary.className = fail ? "fail" : "pass";
+    document.title = fail ? "FAIL" : "PASS";
+  })();
+  </script>
+</body>
+</html>

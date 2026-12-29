@@ -1,0 +1,44 @@
+{
+  "dataset": "motionsense",
+  "labels": [
+    "walking",
+    "running",
+    "sitting",
+    "stairs"
+  ],
+  "fs": 50,
+  "window": 128,
+  "n_features": 24,
+  "seed": 42,
+  "n_train": 7198,
+  "n_test": 3656,
+  "clean_metrics": {
+    "accuracy": 0.8528446389496718,
+    "balanced_accuracy": 0.83971889529185,
+    "f1_macro": 0.823763913276276,
+    "precision_per_class": {
+      "running": 0.8790322580645161,
+      "sitting": 1.0,
+      "stairs": 0.6340347666971637,
+      "walking": 0.8362676056338029
+    },
+    "recall_per_class": {
+      "running": 0.9450867052023122,
+      "sitting": 0.9987692307692307,
+      "stairs": 0.8918918918918919,
+      "walking": 0.5231277533039648
+    },
+    "f1_per_class": {
+      "running": 0.9108635097493036,
+      "sitting": 0.999384236453202,
+      "stairs": 0.7411764705882353,
+      "walking": 0.6436314363143631
+    },
+    "support": {
+      "running": 346,
+      "sitting": 1625,
+      "stairs": 777,
+      "walking": 908
+    }
+  }
+}

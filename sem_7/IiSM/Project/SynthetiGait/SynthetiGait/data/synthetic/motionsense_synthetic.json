@@ -1,0 +1,303 @@
+{
+  "dataset": "motionsense",
+  "source_split": "subjects 1-16 train, 17-24 test",
+  "train_subjects": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "test_subjects": [
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "labels": [
+    "walking",
+    "running",
+    "sitting",
+    "stairs"
+  ],
+  "fs": 50,
+  "window": 128,
+  "n_per_class": 1799,
+  "n_windows": 7196,
+  "seed": 42,
+  "npz_file": "motionsense_synthetic.npz",
+  "simulator": "src/simulator.py",
+  "params": {
+    "walking": {
+      "freq_range": [
+        0.78125,
+        2.34375
+      ],
+      "amp_range": [
+        0.277215,
+        0.59612
+      ],
+      "noise_std": 0.132603,
+      "harmonic_ratio": 0.25,
+      "impact_ratio": 0.05,
+      "damping_range": [
+        0.08,
+        0.2
+      ],
+      "axis_ratio": [
+        0.769849,
+        1.28766,
+        0.942494
+      ],
+      "offset_std": 0.113215,
+      "noise_axis": [
+        0.093705,
+        0.171723,
+        0.132381
+      ],
+      "mean_bias": [
+        -0.00144638,
+        0.0881506,
+        0.119469
+      ]
+    },
+    "running": {
+      "freq_range": [
+        1.17188,
+        3.90625
+      ],
+      "amp_range": [
+        0.582088,
+        1.20634
+      ],
+      "noise_std": 0.332092,
+      "harmonic_ratio": 0.35,
+      "impact_ratio": 0.25,
+      "damping_range": [
+        0.08,
+        0.2
+      ],
+      "axis_ratio": [
+        0.777786,
+        1.41462,
+        0.807594
+      ],
+      "offset_std": 0.113331,
+      "noise_axis": [
+        0.245451,
+        0.404613,
+        0.346212
+      ],
+      "mean_bias": [
+        0.0172419,
+        0.120917,
+        0.0106565
+      ]
+    },
+    "stairs": {
+      "freq_range": [
+        0.78125,
+        3.90625
+      ],
+      "amp_range": [
+        0.177418,
+        0.579577
+      ],
+      "noise_std": 0.0958008,
+      "harmonic_ratio": 0.3,
+      "impact_ratio": 0.15,
+      "damping_range": [
+        0.08,
+        0.2
+      ],
+      "axis_ratio": [
+        0.830574,
+        1.29718,
+        0.872249
+      ],
+      "offset_std": 0.0582788,
+      "noise_axis": [
+        0.0754001,
+        0.116124,
+        0.0958779
+      ],
+      "mean_bias": [
+        0.00783506,
+        0.0403267,
+        0.0171248
+      ]
+    },
+    "sitting": {
+      "noise_std": 0.00603929,
+      "drift_std": 0.00486267,
+      "breath_std": 0.0014588,
+      "mean_std": 0.0186456,
+      "noise_axis": [
+        0.00612358,
+        0.00605299,
+        0.00594132
+      ],
+      "mean_bias": [
+        0.000655602,
+        0.00315422,
+        0.0069133
+      ]
+    }
+  },
+  "calibration": {
+    "dataset": "motionsense",
+    "train_subjects": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "fs": 50,
+    "window": 128,
+    "n_windows": 7198,
+    "classes": {
+      "walking": {
+        "freq_range": [
+          0.78125,
+          2.34375
+        ],
+        "amp_range": [
+          0.277215,
+          0.59612
+        ],
+        "noise_std": 0.132603,
+        "noise_axis": [
+          0.093705,
+          0.171723,
+          0.132381
+        ],
+        "harmonic_ratio": 0.25,
+        "impact_ratio": 0.05,
+        "damping_range": [
+          0.08,
+          0.2
+        ],
+        "axis_ratio": [
+          0.769849,
+          1.28766,
+          0.942494
+        ],
+        "offset_std": 0.113215,
+        "mean_bias": [
+          -0.00144638,
+          0.0881506,
+          0.119469
+        ]
+      },
+      "running": {
+        "freq_range": [
+          1.17188,
+          3.90625
+        ],
+        "amp_range": [
+          0.582088,
+          1.20634
+        ],
+        "noise_std": 0.332092,
+        "noise_axis": [
+          0.245451,
+          0.404613,
+          0.346212
+        ],
+        "harmonic_ratio": 0.35,
+        "impact_ratio": 0.25,
+        "damping_range": [
+          0.08,
+          0.2
+        ],
+        "axis_ratio": [
+          0.777786,
+          1.41462,
+          0.807594
+        ],
+        "offset_std": 0.113331,
+        "mean_bias": [
+          0.0172419,
+          0.120917,
+          0.0106565
+        ]
+      },
+      "sitting": {
+        "noise_std": 0.00603929,
+        "noise_axis": [
+          0.00612358,
+          0.00605299,
+          0.00594132
+        ],
+        "drift_std": 0.00486267,
+        "breath_std": 0.0014588,
+        "mean_std": 0.0186456,
+        "mean_bias": [
+          0.000655602,
+          0.00315422,
+          0.0069133
+        ]
+      },
+      "stairs": {
+        "freq_range": [
+          0.78125,
+          3.90625
+        ],
+        "amp_range": [
+          0.177418,
+          0.579577
+        ],
+        "noise_std": 0.0958008,
+        "noise_axis": [
+          0.0754001,
+          0.116124,
+          0.0958779
+        ],
+        "harmonic_ratio": 0.3,
+        "impact_ratio": 0.15,
+        "damping_range": [
+          0.08,
+          0.2
+        ],
+        "axis_ratio": [
+          0.830574,
+          1.29718,
+          0.872249
+        ],
+        "offset_std": 0.0582788,
+        "mean_bias": [
+          0.00783506,
+          0.0403267,
+          0.0171248
+        ]
+      }
+    }
+  }
+}

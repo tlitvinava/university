@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Savonchik module",
+  "version": "1.0",
+  "description": "Расширение для обработки текста:\n- Shift + Click: поиск текста, по которому кликнули.\n- Shift + Z: отправка текста из буфера обмена в поиск.\n- Q: скрытие оповещения.",
+  "permissions": ["scripting", "activeTab", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"]
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Инженерский подход к решению тестов, пожертвования можно передать лично"
+  }
+}

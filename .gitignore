@@ -1,2 +1,33 @@
-*.rar
+﻿*.rar
 nul
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+
+# C++ / CMake / IDEs
+cmake-build-*/
+.idea/
+.vscode/
+*.iml
+
+# .NET
+bin/
+obj/
+
+# OS / Office temp files
+.DS_Store
+Thumbs.db
+~$*
+~WRL*.tmp

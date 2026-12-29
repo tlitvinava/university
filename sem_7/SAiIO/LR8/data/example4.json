@@ -1,0 +1,12 @@
+{
+  "nodes": [1, 2, 3, 4],
+  "edges": [
+    { "from": 1, "to": 2, "capacity": 10 },
+    { "from": 1, "to": 3, "capacity": 5 },
+    { "from": 2, "to": 3, "capacity": 15 },
+    { "from": 2, "to": 4, "capacity": 10 },
+    { "from": 3, "to": 4, "capacity": 10 }
+  ],
+  "source": 1,
+  "sink": 4
+}

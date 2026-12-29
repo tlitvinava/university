@@ -1,0 +1,11 @@
+Hello world! This is GOST 28147-89 test for laboratory work number one.
+Testing encryption and decryption of text files in all four modes:
+1. Simple substitution
+2. Gamma (OFB)
+3. Gamma with feedback (CFB)
+4. Imitation insertion (MAC)
+
+The quick brown fox jumps over the lazy dog. 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz !@#$%^&*()_+-=[]{};':",./<>?
+Longer line to test multi-block processing across 64-bit boundaries..............
+End of test.

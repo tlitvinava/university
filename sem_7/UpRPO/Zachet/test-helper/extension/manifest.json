@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Test Helper",
+  "version": "1.1.0",
+  "description": "Alt+Click по вопросу — подсказка с ответом справа внизу. Q — закрыть.",
+  "minimum_chrome_version": "102",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.groq.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["extractor.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "action": {
+    "default_title": "Test Helper — настройки"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["base.txt"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

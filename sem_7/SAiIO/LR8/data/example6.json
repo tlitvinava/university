@@ -1,0 +1,14 @@
+{
+  "nodes": ["s", "a", "x", "b", "c", "t"],
+  "edges": [
+    { "from": "s", "to": "a", "capacity": 1 },
+    { "from": "s", "to": "x", "capacity": 1 },
+    { "from": "a", "to": "b", "capacity": 1 },
+    { "from": "a", "to": "c", "capacity": 1 },
+    { "from": "x", "to": "b", "capacity": 1 },
+    { "from": "b", "to": "t", "capacity": 1 },
+    { "from": "c", "to": "t", "capacity": 1 }
+  ],
+  "source": "s",
+  "sink": "t"
+}

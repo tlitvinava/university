@@ -1,0 +1,5 @@
+Беларусь, СТБ 34.101.31-2011 - национальный стандарт шифрования.
+This is a test message for the block cipher mode of operation.
+
+
+

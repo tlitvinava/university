@@ -1,0 +1,10 @@
+{
+  "nodes": ["s", "a", "t"],
+  "edges": [
+    { "from": "s", "to": "a", "capacity": 4 },
+    { "from": "s", "to": "a", "capacity": 6 },
+    { "from": "a", "to": "t", "capacity": 7 }
+  ],
+  "source": "s",
+  "sink": "t"
+}

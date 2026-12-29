@@ -1,0 +1,140 @@
+{
+  "class_names": [
+    "sitting",
+    "walking",
+    "running",
+    "stairs"
+  ],
+  "fs": 50,
+  "duration_sec": 2.56,
+  "generator_seed": 42,
+  "n_subjects": 20,
+  "train_subject_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    10,
+    11,
+    12,
+    13,
+    16,
+    17,
+    18,
+    19
+  ],
+  "demo_subject_ids": [
+    7,
+    9,
+    14,
+    15
+  ],
+  "n_train_windows": 1600,
+  "generator_params": {
+    "fs": 50,
+    "n_subjects": 20,
+    "default_duration_sec": 2.56,
+    "gravity": 9.81,
+    "min_param_value": 0.1,
+    "window_jitter": {
+      "phase_std": 0.5,
+      "gravity_jitter": 0.02
+    },
+    "subject_profile_jitter": {
+      "freq_std_scale": 0.15,
+      "amp_std_scale": 0.2,
+      "phase_std_scale": 0.5,
+      "noise_std_scale": 0.1,
+      "gravity_dir_jitter": 0.08
+    },
+    "classes": {
+      "sitting": {
+        "freq_mean": 0.0,
+        "freq_std": 0.0,
+        "amp_mean": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "amp_std": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "noise_mean": 0.1,
+        "noise_std": 0.03,
+        "noise_floor": 0.05,
+        "gravity_axis": "z",
+        "gravity_amp_scale": 1.0
+      },
+      "walking": {
+        "freq_mean": 2.0,
+        "freq_std": 0.25,
+        "amp_mean": [
+          2.0,
+          2.5,
+          5.0
+        ],
+        "amp_std": [
+          0.6,
+          0.7,
+          1.2
+        ],
+        "noise_mean": 0.55,
+        "noise_std": 0.12,
+        "noise_floor": 0.1,
+        "harmonic2_ratio": 0.35,
+        "harmonic2_phase_jitter": 0.7,
+        "gravity_axis": "z",
+        "gravity_amp_scale": 1.0
+      },
+      "running": {
+        "freq_mean": 3.2,
+        "freq_std": 0.35,
+        "amp_mean": [
+          7.0,
+          8.5,
+          15.0
+        ],
+        "amp_std": [
+          1.5,
+          1.8,
+          3.0
+        ],
+        "noise_mean": 1.15,
+        "noise_std": 0.2,
+        "noise_floor": 0.1,
+        "harmonic2_ratio": 0.3,
+        "harmonic2_phase_jitter": 0.7,
+        "gravity_axis": "z",
+        "gravity_amp_scale": 1.0
+      },
+      "stairs": {
+        "freq_mean": 1.5,
+        "freq_std": 0.25,
+        "amp_mean": [
+          3.0,
+          3.5,
+          7.0
+        ],
+        "amp_std": [
+          0.8,
+          1.0,
+          1.5
+        ],
+        "noise_mean": 0.7,
+        "noise_std": 0.15,
+        "noise_floor": 0.1,
+        "sawtooth_depth": 0.3,
+        "sawtooth_amp_ratio": 0.3,
+        "gravity_axis": "z",
+        "gravity_amp_scale": 1.0
+      }
+    }
+  },
+  "model": "deep"
+}
